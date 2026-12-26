@@ -1,7 +1,10 @@
 import { PALETTE } from '../art/palette.js';
 import { STAGE_ART } from '../art/stageArt.js';
+import { CAST_CANVAS, prewarmCastCache } from '../art/castCanvas.js';
 import { StageFX } from '../art/fx.js';
 import { soundEngine } from '../audio/soundEngine.js';
+
+prewarmCastCache();
 
 /**
  * Standardized runtime harness for Midnight Fare micro-games + animated Odd Taxi transit scenes.
@@ -89,6 +92,7 @@ export class MicrogameHost {
       coopStyle: gameModule.coopStyle,
       palette: PALETTE,
       art: STAGE_ART,
+      cast: CAST_CANVAS,
       fx: this.fx,
       audio: soundEngine,
       timeRemainingRatio() {

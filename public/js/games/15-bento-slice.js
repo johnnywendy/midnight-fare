@@ -8,7 +8,7 @@ export default {
   hint: 'Swipe across sushi rolls — dodge green wasabi bombs!',
   controlTag: 'SWIPE',
   durationMs: 6300,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'quota',
   isBoss: false,
 
@@ -17,23 +17,24 @@ export default {
     const goalSlices = 3 + ctx.difficulty;
     let sliced = 0;
     let finished = false;
+    let wasabiHit = false;
     let dragging = false;
     let bladeTrail = [];
     let spawnTimer = 0.15;
-    const items = []; // { x, y, vx, vy, r, kind: 'sushi'|'wasabi', fill, sliced, rot, vrot }
+    const items = [];
     const halves = [];
 
     function launchItem() {
       const isWasabi = rng() < (ctx.difficulty === 1 ? 0.22 : 0.3);
       const fromLeft = rng() < 0.5;
       const startX = fromLeft
-        ? ctx.width * (0.16 + rng() * 0.28)
-        : ctx.width * (0.56 + rng() * 0.28);
+        ? ctx.width * (0.18 + rng() * 0.28)
+        : ctx.width * (0.54 + rng() * 0.28);
       items.push({
         x: startX,
         y: ctx.height + 26,
-        vx: (fromLeft ? 1 : -1) * (55 + rng() * 95),
-        vy: -(ctx.height * 0.92 + 190 + rng() * 110),
+        vx: (fromLeft ? 1 : -1) * (55 + rng() * 90),
+        vy: -(ctx.height * 0.92 + 190 + rng() * 105),
         r: isWasabi ? 26 : 30,
         kind: isWasabi ? 'wasabi' : 'sushi',
         fill: rng() < 0.5 ? '#E34B42' : '#F29F38',
@@ -52,6 +53,7 @@ export default {
           it.sliced = true;
           if (it.kind === 'wasabi') {
             finished = true;
+            wasabiHit = true;
             ctx.fx.hitstop(0.07);
             ctx.audio.playFail();
             ctx.fx.shake(14, 0.32);
@@ -64,9 +66,9 @@ export default {
           ctx.fx.hitstop(0.035);
           ctx.audio.playSlash();
           ctx.audio.playCoin(0.95 + sliced * 0.1);
-          ctx.fx.burst(it.x, it.y, it.fill, 12);
+          ctx.fx.burst(it.x, it.y, ctx.palette.cream, 10);
+          ctx.fx.burst(it.x, it.y, it.fill, 8);
           ctx.fx.popup('SLICE!', it.x, it.y - 24, ctx.palette.cabYellow, 24);
-          // Spawn two flying sushi halves
           halves.push(
             { x: it.x - 10, y: it.y, vx: it.vx - 95, vy: it.vy - 40, r: it.r * 0.72, fill: it.fill, life: 0.7 },
             { x: it.x + 10, y: it.y, vx: it.vx + 95, vy: it.vy - 20, r: it.r * 0.72, fill: it.fill, life: 0.7 }
@@ -131,16 +133,34 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        // Warm late-night cypress sushi counter backdrop
-        g.fillStyle = '#202B3A';
+        // Warm late-night hinoki sushi counter & bamboo rolling mat
+        g.fillStyle = '#1E2836';
         g.fillRect(0, 0, w, h);
         // Bamboo mat slats
-        g.fillStyle = '#334354';
-        for (let sy = 54; sy < h - 20; sy += 26) {
-          g.fillRect(16, sy, w - 32, 12);
+        g.fillStyle = '#2E3F50';
+        for (let sy = 56; sy < h - 22; sy += 26) {
+          g.fillRect(18, sy, w - 36, 12);
         }
+        // Decorative green bamboo leaf garnish in bottom-right
+        g.save();
+        g.fillStyle = '#2B5B4B';
+        g.strokeStyle = ctx.palette.ink;
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.ellipse(w - 46, h - 34, 48, 16, -0.35, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.restore();
 
-        // Flying sliced sushi halves
+        // Chef Poko cameo cheering in bottom-left!
+        const pokoSize = w < 440 ? 48 : 60;
+        const pokoExpr = wasabiHit ? 'shocked' : finished ? 'hyped' : sliced > 0 ? 'happy' : 'cool';
+        ctx.cast.drawInset(g, 'capybara', pokoExpr, 12, h - pokoSize - 14, pokoSize, {
+          tilt: -0.05,
+          label: 'OMAKASE',
+        });
+
+        // Sliced sushi halves
         for (const hf of halves) {
           g.save();
           g.globalAlpha = Math.min(1, hf.life * 2);
@@ -159,7 +179,7 @@ export default {
           g.restore();
         }
 
-        // Active sushi rolls & wasabi bombs
+        // Active sushi rolls & spicy wasabi bombs
         for (const it of items) {
           if (it.sliced) continue;
           g.save();
@@ -168,36 +188,42 @@ export default {
           g.strokeStyle = ctx.palette.ink;
           g.lineWidth = 3.5;
           if (it.kind === 'sushi') {
-            // Nori outer ring
             g.fillStyle = '#1E332E';
             g.beginPath();
             g.arc(0, 0, it.r, 0, Math.PI * 2);
             g.fill();
             g.stroke();
-            // Rice inner
             g.fillStyle = ctx.palette.cream;
             g.beginPath();
             g.arc(0, 0, it.r * 0.78, 0, Math.PI * 2);
             g.fill();
             g.stroke();
-            // Salmon / Tuna center
             g.fillStyle = it.fill;
             roundRect(g, -it.r * 0.38, -it.r * 0.38, it.r * 0.76, it.r * 0.76, 6);
             g.fill();
             g.stroke();
+            // Cucumber green garnish dot
+            g.fillStyle = ctx.palette.mint;
+            g.beginPath();
+            g.arc(it.r * 0.2, -it.r * 0.16, 4.5, 0, Math.PI * 2);
+            g.fill();
           } else {
-            // Spicy Wasabi Bomb (spiky neon green lump with X!)
+            // Spicy Wasabi Bomb with crisp unstroked X
             g.fillStyle = '#5FD156';
             g.beginPath();
             g.arc(0, 0, it.r, 0, Math.PI * 2);
             g.fill();
             g.stroke();
-            ctx.art.drawCelText(g, '✕', 0, 2, 24, ctx.palette.ink);
+            g.fillStyle = ctx.palette.ink;
+            g.font = `800 22px sans-serif`;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText('✕', 0, 1);
           }
           g.restore();
         }
 
-        // Katana swipe slash trail
+        // Katana swipe slash ribbon
         if (bladeTrail.length > 1) {
           g.save();
           g.lineCap = 'round';

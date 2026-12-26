@@ -4,10 +4,10 @@ export default {
   id: 'stray-cat',
   title: 'Alley Calico',
   verb: 'SPOT THE CALICO!',
-  hint: 'Tap the tricolor calico cat peeking from the crates',
+  hint: 'Tap Mimi the calico cat peeking from the crates',
   controlTag: 'TAP',
   durationMs: 6000,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'quota',
   isBoss: false,
 
@@ -32,27 +32,28 @@ export default {
       });
     }
 
-    // Gear 2-3 twist: crates shuffle slots once cleanly at 1.4s!
     let swapped = false;
     let swapAnim = 1;
     let strikes = 0;
     let finished = false;
+    let passed = false;
 
     function slotRect(slotIdx) {
       const cols = 3;
       const rows = 2;
-      const pad = 16;
-      const cw = Math.min(160, (ctx.width - pad * (cols + 1)) / cols);
-      const ch = Math.min(115, (ctx.height - 96 - pad * (rows + 1)) / rows);
-      const gridW = cw * cols + pad * (cols - 1);
-      const gridH = ch * rows + pad * (rows - 1);
+      const colPad = 16;
+      const rowPad = 44;
+      const cw = Math.min(156, (ctx.width - colPad * (cols + 1)) / cols);
+      const ch = Math.min(96, (ctx.height - 116 - rowPad) / rows);
+      const gridW = cw * cols + colPad * (cols - 1);
+      const gridH = ch * rows + rowPad * (rows - 1);
       const sx = (ctx.width - gridW) / 2;
       const sy = (ctx.height - gridH) / 2 + 24;
       const col = slotIdx % cols;
       const row = Math.floor(slotIdx / cols);
       return {
-        x: sx + col * (cw + pad),
-        y: sy + row * (ch + pad),
+        x: sx + col * (cw + colPad),
+        y: sy + row * (ch + rowPad),
         w: cw,
         h: ch,
       };
@@ -80,6 +81,7 @@ export default {
           if (pointInRect(x, y, c.rect.x - 6, c.rect.y - 44, c.rect.w + 12, c.rect.h + 50)) {
             if (c.isCalico) {
               finished = true;
+              passed = true;
               ctx.fx.hitstop(0.05);
               ctx.audio.playWin();
               ctx.fx.burst(c.rect.x + c.rect.w / 2, c.rect.y, ctx.palette.mint, 22);
@@ -90,7 +92,7 @@ export default {
               c.wrongFlash = 0.5;
               ctx.audio.playFail();
               ctx.fx.shake(8, 0.2);
-              ctx.fx.popup('MEOW? NOPE!', c.rect.x + c.rect.w / 2, c.rect.y - 16, ctx.palette.meterRed, 20);
+              ctx.fx.popup('DECOY CAT!', c.rect.x + c.rect.w / 2, c.rect.y - 16, ctx.palette.meterRed, 20);
               if (strikes >= 2) {
                 finished = true;
                 ctx.complete(false, 0);
@@ -125,16 +127,34 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        g.fillStyle = '#141E2B';
+        // Back-alley brick texture & sodium streetlamp cone
+        g.fillStyle = '#131C28';
         g.fillRect(0, 0, w, h);
-        const flicker = 0.24 + Math.sin(ctx.elapsed * 22) * 0.025;
+        g.strokeStyle = 'rgba(245, 239, 224, 0.04)';
+        g.lineWidth = 2;
+        for (let by = 24; by < h; by += 28) {
+          g.beginPath();
+          g.moveTo(0, by);
+          g.lineTo(w, by);
+          g.stroke();
+        }
+
+        const flicker = 0.26 + Math.sin(ctx.elapsed * 22) * 0.025;
         const lamp = g.createRadialGradient(w * 0.5, 0, 10, w * 0.5, h * 0.45, Math.max(w, h) * 0.65);
         lamp.addColorStop(0, `rgba(242, 184, 75, ${flicker})`);
         lamp.addColorStop(1, 'rgba(15, 22, 34, 0)');
         g.fillStyle = lamp;
         g.fillRect(0, 0, w, h);
 
-        ctx.art.drawCelText(g, 'TAP THE TRICOLOR CALICO!', w / 2, 26, 18, ctx.palette.cabYellow);
+        // Detective Taka searching the alley in top-left!
+        const takaExpr = finished ? (passed ? 'hyped' : 'shocked') : strikes > 0 ? 'shocked' : 'idle';
+        ctx.cast.drawInset(g, 'crow', takaExpr, 12, 10, w < 440 ? 48 : 56, {
+          tilt: -0.05,
+          label: 'TAKA',
+          badgeColor: ctx.palette.periwinkle,
+        });
+
+        ctx.art.drawCelText(g, 'SPOT MIMI THE CALICO!', w / 2 + 16, 28, 17, ctx.palette.cabYellow);
 
         for (const c of crates) {
           const { x, y, w: cw, h: ch } = c.rect;
@@ -143,14 +163,22 @@ export default {
             : 0.48 + 0.52 * (0.5 + 0.5 * Math.sin(ctx.elapsed * c.peekSpeed + c.phase));
           const catY = y + 10 - peek * 34;
 
-          drawCatHead(g, x + cw / 2, catY, 24, c.isCalico, c.coat, ctx.palette);
+          if (c.isCalico) {
+            // Mimi's real Odd Taxi calico portrait peeking cheekily from behind the crate!
+            ctx.cast.drawHeadToken(g, 'calico', finished ? 'hyped' : 'happy', x + cw / 2, catY, 24);
+          } else {
+            drawDecoyCatHead(g, x + cw / 2, catY, 22, c.coat, ctx.palette);
+          }
 
+          // Japanese beer/milk crate foreground
           const crateFill = c.wrongFlash > 0 ? ctx.palette.meterRed : '#294454';
           ctx.art.drawCelRect(g, x, y + 14, cw, ch - 14, 10, crateFill);
 
           g.fillStyle = 'rgba(18, 21, 28, 0.35)';
-          g.fillRect(x + 12, y + 28, cw - 24, 10);
-          g.fillRect(x + 12, y + 48, cw - 24, 10);
+          g.fillRect(x + 12, y + 26, cw - 24, 10);
+          g.fillRect(x + 12, y + 44, cw - 24, 10);
+          // Crate stencil mark
+          ctx.art.drawCelText(g, '酒', x + cw / 2, y + ch - 16, 13, 'rgba(245, 239, 224, 0.38)');
         }
       },
       onTimeout() {
@@ -164,12 +192,12 @@ export default {
   },
 };
 
-function drawCatHead(g, cx, cy, r, isCalico, coat, palette) {
+function drawDecoyCatHead(g, cx, cy, r, coat, palette) {
   g.save();
   g.strokeStyle = palette.ink;
   g.lineWidth = 2.8;
 
-  g.fillStyle = isCalico ? palette.cream : coat;
+  g.fillStyle = coat;
   g.beginPath();
   g.moveTo(cx - r * 0.8, cy - r * 0.2);
   g.lineTo(cx - r * 0.9, cy - r * 1.25);
@@ -178,7 +206,6 @@ function drawCatHead(g, cx, cy, r, isCalico, coat, palette) {
   g.fill();
   g.stroke();
 
-  g.fillStyle = isCalico ? '#22262E' : coat;
   g.beginPath();
   g.moveTo(cx + r * 0.8, cy - r * 0.2);
   g.lineTo(cx + r * 0.9, cy - r * 1.25);
@@ -187,41 +214,20 @@ function drawCatHead(g, cx, cy, r, isCalico, coat, palette) {
   g.fill();
   g.stroke();
 
-  g.fillStyle = isCalico ? palette.cream : coat;
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
   g.fill();
   g.stroke();
 
-  if (isCalico) {
-    g.save();
-    g.beginPath();
-    g.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
-    g.clip();
-    g.fillStyle = '#E68A32';
-    g.beginPath();
-    g.arc(cx - r * 0.65, cy - r * 0.2, r * 0.72, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#20242C';
-    g.beginPath();
-    g.arc(cx + r * 0.68, cy - r * 0.35, r * 0.62, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.stroke();
-  }
-
-  g.fillStyle = isCalico ? palette.mint : palette.cabYellow;
+  g.fillStyle = palette.cabYellow;
   g.beginPath();
-  g.arc(cx - 8, cy - 2, 4, 0, Math.PI * 2);
-  g.arc(cx + 8, cy - 2, 4, 0, Math.PI * 2);
+  g.arc(cx - 7, cy - 2, 3.8, 0, Math.PI * 2);
+  g.arc(cx + 7, cy - 2, 3.8, 0, Math.PI * 2);
   g.fill();
   g.fillStyle = palette.ink;
   g.beginPath();
-  g.arc(cx - 8, cy - 2, 1.8, 0, Math.PI * 2);
-  g.arc(cx + 8, cy - 2, 1.8, 0, Math.PI * 2);
+  g.arc(cx - 7, cy - 2, 1.7, 0, Math.PI * 2);
+  g.arc(cx + 7, cy - 2, 1.7, 0, Math.PI * 2);
   g.fill();
   g.restore();
 }

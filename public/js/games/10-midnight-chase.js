@@ -2,7 +2,7 @@ import { seededRandom, clamp } from './baseGame.js';
 import { roundRect } from '../art/stageArt.js';
 
 /**
- * BOSS #1: High-stakes Tokyo Midnight Expressway Chase!
+ * BOSS #1: High-stakes Tokyo Shuto Expressway Chase!
  * Dodge traffic cones across 3 lanes while hitting Gold Boosts to shake the chasing black sedan.
  */
 export default {
@@ -12,7 +12,7 @@ export default {
   hint: 'Steer lanes, dodge cones & hit GOLD BOOSTS!',
   controlTag: 'BOSS',
   durationMs: 10800,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'shared-gauge',
   isBoss: true,
 
@@ -42,7 +42,7 @@ export default {
     }
 
     function setLaneFromX(x) {
-      const roadW = Math.min(390, ctx.width * 0.84);
+      const roadW = Math.min(390, ctx.width * 0.82);
       const roadX = (ctx.width - roadW) / 2;
       const rel = clamp((x - roadX) / roadW, 0, 0.999);
       laneX = Math.floor(rel * 3);
@@ -108,7 +108,7 @@ export default {
 
           if (!e.hit && Math.abs(e.y - carY) < 34 && Math.abs(e.lane - carLanePos) < 0.44) {
             e.hit = true;
-            const roadW = Math.min(390, ctx.width * 0.84);
+            const roadW = Math.min(390, ctx.width * 0.82);
             const roadX = (ctx.width - roadW) / 2;
             const ex = roadX + (e.lane + 0.5) * (roadW / 3);
 
@@ -142,7 +142,7 @@ export default {
         g.fillStyle = '#0F1724';
         g.fillRect(0, 0, w, h);
 
-        const roadW = Math.min(390, w * 0.84);
+        const roadW = Math.min(390, w * 0.82);
         const roadX = (w - roadW) / 2;
         const laneW = roadW / 3;
 
@@ -163,7 +163,7 @@ export default {
         }
 
         if (turboTimer > 0) {
-          ctx.art.drawSpeedlines(g, w, h, 0.22, ctx.palette.cabYellow);
+          ctx.art.drawSpeedlines(g, w, h, 0.24, ctx.palette.cabYellow);
         }
 
         for (const e of entities) {
@@ -220,19 +220,32 @@ export default {
           turboTimer > 0
         );
 
-        // Chasing black sedan
+        // Chasing mysterious black sedan with high-beam flash
         const chaserY = carY + 62 + (escapePct / 100) * 140;
         const chaserX = carX + Math.sin(ctx.elapsed * 3.8) * 14;
         drawTopDownCar(g, chaserX, chaserY, '#1C222D', false, ctx.palette, 0, false);
 
+        // Goro intense driver inset on left side of expressway (desktop & tablet)
+        if (w > 460) {
+          const goroExpr = hitFlash > 0 ? 'shocked' : turboTimer > 0 || finished ? 'hyped' : 'cool';
+          ctx.cast.drawInset(g, 'walrus', goroExpr, 12, 12, 62, {
+            tilt: -0.04,
+            label: 'GORO',
+          });
+          // Green Shuto Expressway highway shield on right
+          ctx.art.drawCelRect(g, w - 104, 12, 92, 40, 8, '#1E6B4B');
+          ctx.art.drawCelText(g, '首都高', w - 58, 25, 13, ctx.palette.cream);
+          ctx.art.drawCelText(g, 'C1 LOOP', w - 58, 41, 10, ctx.palette.cabYellow);
+        }
+
         // Escape progress meter
-        const barW = Math.min(340, w - 40);
+        const barW = Math.min(310, w - 44);
         const bx = (w - barW) / 2;
         ctx.art.drawCelRect(g, bx, 12, barW, 28, 10, '#101621');
         g.fillStyle = escapePct >= 100 ? ctx.palette.mint : ctx.palette.cabYellow;
         roundRect(g, bx + 4, 16, (barW - 8) * (escapePct / 100), 20, 6);
         g.fill();
-        ctx.art.drawCelText(g, `ESCAPE ${Math.round(escapePct)}%`, w / 2, 27, 14, ctx.palette.ink);
+        ctx.art.drawCelText(g, `ESCAPE ${Math.round(escapePct)}%`, w / 2, 27, 14, ctx.palette.cream);
       },
       onTimeout() {
         if (!finished) {
@@ -250,7 +263,6 @@ function drawTopDownCar(g, x, y, bodyColor, isTaxi, palette, tilt = 0, turbo = f
   g.translate(x, y);
   g.rotate(tilt);
 
-  // Turbo exhaust flames
   if (turbo) {
     g.fillStyle = palette.amber;
     g.beginPath();
@@ -269,7 +281,7 @@ function drawTopDownCar(g, x, y, bodyColor, isTaxi, palette, tilt = 0, turbo = f
   }
 
   const beam = g.createLinearGradient(0, -34, 0, -110);
-  beam.addColorStop(0, isTaxi ? 'rgba(242, 184, 75, 0.36)' : 'rgba(227, 75, 66, 0.48)');
+  beam.addColorStop(0, isTaxi ? 'rgba(242, 184, 75, 0.36)' : 'rgba(227, 75, 66, 0.5)');
   beam.addColorStop(1, 'rgba(242, 184, 75, 0)');
   g.fillStyle = beam;
   g.beginPath();

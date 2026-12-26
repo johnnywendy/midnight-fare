@@ -19,15 +19,16 @@ export default {
     for (let i = 0; i < count; i++) {
       molds.push({
         idx: i,
-        cook: -0.25 - rng() * 0.7 - i * 0.25, // cooks up to 1.0 (golden 0.55..0.95, burnt > 1.0)
+        cook: -0.25 - rng() * 0.7 - i * 0.25,
         rate: 0.28 + ctx.difficulty * 0.055 + rng() * 0.06,
-        state: 'cooking', // 'cooking' | 'flipped' | 'burnt'
+        state: 'cooking',
         flipAnim: 0,
         rect: { x: 0, y: 0, w: 0, h: 0 },
       });
     }
 
     let flippedCount = 0;
+    let burntAny = false;
     let finished = false;
 
     function layoutMolds() {
@@ -35,11 +36,11 @@ export default {
       const rows = count === 3 ? 1 : 2;
       const pad = 16;
       const maxW = Math.min(480, ctx.width - 36);
-      const maxH = Math.min(280, ctx.height - 110);
+      const maxH = Math.min(265, ctx.height - 122);
       const mw = (maxW - pad * (cols - 1)) / cols;
-      const mh = Math.min(130, (maxH - pad * (rows - 1)) / rows);
+      const mh = Math.min(126, (maxH - pad * (rows - 1)) / rows);
       const sx = (ctx.width - (mw * cols + pad * (cols - 1))) / 2;
-      const sy = (ctx.height - (mh * rows + pad * (rows - 1))) / 2 + 16;
+      const sy = (ctx.height - (mh * rows + pad * (rows - 1))) / 2 + 24;
 
       molds.forEach((m, i) => {
         const c = i % cols;
@@ -111,6 +112,7 @@ export default {
           m.cook += m.rate * dt;
           if (m.cook > 1.0) {
             m.state = 'burnt';
+            burntAny = true;
             ctx.audio.playFail();
             ctx.fx.shake(9, 0.22);
             ctx.fx.popup('BURNT!!', m.rect.x + m.rect.w / 2, m.rect.y + 10, ctx.palette.meterRed, 24);
@@ -128,21 +130,28 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        // Warm late-night cast-iron street stall grill
+        // Warm late-night cast-iron yatai street grill
         g.fillStyle = '#1E1A22';
         g.fillRect(0, 0, w, h);
-        // Glowing ember coals beneath grill
         const coal = g.createRadialGradient(w / 2, h * 0.65, 30, w / 2, h * 0.65, Math.max(w, h) * 0.6);
-        coal.addColorStop(0, 'rgba(227, 75, 66, 0.28)');
+        coal.addColorStop(0, 'rgba(227, 75, 66, 0.3)');
         coal.addColorStop(1, 'rgba(30, 26, 34, 0)');
         g.fillStyle = coal;
         g.fillRect(0, 0, w, h);
+
+        // Hana cheering at the Taiyaki stall in top-left!
+        const hanaSize = w < 440 ? 48 : 56;
+        const hanaExpr = burntAny ? 'shocked' : finished ? 'hyped' : flippedCount > 0 ? 'happy' : 'idle';
+        ctx.cast.drawInset(g, 'alpaca', hanaExpr, 12, 10, hanaSize, {
+          tilt: -0.05,
+          label: 'TAIYAKI',
+          badgeColor: ctx.palette.cabYellow,
+        });
 
         for (const m of molds) {
           const { x, y, w: mw, h: mh } = m.rect;
           const isGolden = m.state === 'cooking' && m.cook >= 0.52 && m.cook <= 0.98;
 
-          // Iron mold tray
           ctx.art.drawCelRect(
             g,
             x,
@@ -153,7 +162,6 @@ export default {
             m.state === 'flipped' ? '#233D36' : isGolden ? '#3F321B' : '#252A34'
           );
 
-          // Draw cel-shaded Fish-Shaped Taiyaki!
           const cx = x + mw / 2;
           const cy = y + mh / 2 - m.flipAnim * 24;
           const fishColor =
@@ -174,18 +182,31 @@ export default {
           g.fillStyle = fishColor;
           g.strokeStyle = ctx.palette.ink;
           g.lineWidth = 3;
-          // Fish body ellipse + tail fin
+          const rx = Math.min(44, mw * 0.34);
+          const ry = Math.min(25, mh * 0.25);
+          // Fish body + tail
           g.beginPath();
-          g.ellipse(-6, 0, Math.min(44, mw * 0.34), Math.min(26, mh * 0.26), 0, 0, Math.PI * 2);
+          g.ellipse(-6, 0, rx, ry, 0, 0, Math.PI * 2);
           g.fill();
           g.stroke();
           g.beginPath();
           g.moveTo(Math.min(34, mw * 0.25), 0);
-          g.lineTo(Math.min(52, mw * 0.42), -16);
-          g.lineTo(Math.min(52, mw * 0.42), 16);
+          g.lineTo(Math.min(50, mw * 0.41), -15);
+          g.lineTo(Math.min(50, mw * 0.41), 15);
           g.closePath();
           g.fill();
           g.stroke();
+          // Embossed waffle scale arcs
+          g.strokeStyle = 'rgba(18, 21, 28, 0.32)';
+          g.lineWidth = 2;
+          for (let sx = -8; sx <= 12; sx += 10) {
+            g.beginPath();
+            g.arc(sx, -4, 5, -Math.PI * 0.4, Math.PI * 0.4);
+            g.stroke();
+            g.beginPath();
+            g.arc(sx, 6, 5, -Math.PI * 0.4, Math.PI * 0.4);
+            g.stroke();
+          }
           // Cute fish eye
           g.fillStyle = ctx.palette.ink;
           g.beginPath();
@@ -193,7 +214,7 @@ export default {
           g.fill();
           g.restore();
 
-          // Cook heat progress bar at bottom of mold
+          // Cook progress bar
           if (m.state === 'cooking') {
             const bx = x + 12;
             const bw = mw - 24;
@@ -219,9 +240,9 @@ export default {
         ctx.art.drawCelText(
           g,
           ctx.mode === 'coop' ? `FLIPPED ×${flippedCount}` : `FLIP GOLDEN: ${flippedCount}/${count}`,
-          w / 2,
-          24,
-          19,
+          w / 2 + 16,
+          26,
+          18,
           ctx.palette.cabYellow
         );
       },

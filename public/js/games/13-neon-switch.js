@@ -9,7 +9,7 @@ export default {
   hint: 'Tap every DARK neon tile to light up the alley!',
   controlTag: 'TAP',
   durationMs: 5700,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'quota',
   isBoss: false,
 
@@ -32,7 +32,6 @@ export default {
         rect: { x: 0, y: 0, w: 0, h: 0 },
       });
     }
-    // Guarantee at least 3 dark tiles
     for (let i = 0; i < total && darkCount < 3; i++) {
       if (tiles[i].on) {
         tiles[i].on = false;
@@ -41,15 +40,16 @@ export default {
     }
 
     let finished = false;
+    let shortTimer = 0;
 
     function layoutTiles() {
       const pad = 14;
-      const maxW = Math.min(420, ctx.width - 40);
-      const maxH = Math.min(310, ctx.height - 98);
+      const maxW = Math.min(410, ctx.width - 48);
+      const maxH = Math.min(295, ctx.height - 104);
       const tw = (maxW - pad * (cols - 1)) / cols;
       const th = (maxH - pad * (rows - 1)) / rows;
       const sx = (ctx.width - maxW) / 2;
-      const sy = (ctx.height - maxH) / 2 + 20;
+      const sy = (ctx.height - maxH) / 2 + 24;
 
       tiles.forEach((t, i) => {
         const c = i % cols;
@@ -84,8 +84,8 @@ export default {
                 ctx.complete(true, ctx.timeRemainingRatio());
               }
             } else if (ctx.difficulty >= 3) {
-              // Gear 3 twist: tapping an already lit tile shorts it back OFF!
               t.on = false;
+              shortTimer = 0.5;
               ctx.audio.playFail();
               ctx.fx.shake(6, 0.14);
               ctx.fx.popup('SHORTED!', cx, cy - 12, ctx.palette.meterRed, 18);
@@ -95,6 +95,7 @@ export default {
         }
       },
       update(dt) {
+        if (shortTimer > 0) shortTimer = Math.max(0, shortTimer - dt);
         for (const t of tiles) {
           if (t.flash > 0) t.flash = Math.max(0, t.flash - dt);
         }
@@ -108,45 +109,72 @@ export default {
         g.fillStyle = '#0D131D';
         g.fillRect(0, 0, w, h);
 
-        // Ambient glow brightens alley as more tubes turn ON!
+        // Rainy Kabukicho brick wall lines + ambient alley glow
+        g.strokeStyle = 'rgba(245, 239, 224, 0.045)';
+        g.lineWidth = 2;
+        for (let by = 24; by < h; by += 26) {
+          g.beginPath();
+          g.moveTo(0, by);
+          g.lineTo(w, by);
+          g.stroke();
+        }
+
         const glow = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.65);
-        glow.addColorStop(0, `rgba(240, 190, 66, ${0.06 + litRatio * 0.28})`);
+        glow.addColorStop(0, `rgba(240, 190, 66, ${0.07 + litRatio * 0.3})`);
         glow.addColorStop(1, 'rgba(13, 19, 29, 0)');
         g.fillStyle = glow;
         g.fillRect(0, 0, w, h);
 
-        // Outer rusted Tokyo neon signboard frame
+        // Sora the Jazz Crane cameo in top-left corner reacting to the neon glow!
+        const soraExpr = finished ? 'hyped' : shortTimer > 0 ? 'shocked' : litRatio > 0.6 ? 'cool' : 'idle';
+        ctx.cast.drawInset(g, 'crane', soraExpr, 12, 10, w < 440 ? 46 : 54, {
+          tilt: -0.04,
+          label: 'SORA',
+          badgeColor: ctx.palette.mint,
+        });
+
+        // Steel signboard mounting brackets & frame
         const first = tiles[0].rect;
         const last = tiles[tiles.length - 1].rect;
-        ctx.art.drawCelRect(
-          g,
-          first.x - 14,
-          first.y - 14,
-          last.x + last.w - first.x + 28,
-          last.y + last.h - first.y + 28,
-          16,
-          '#1B2534'
-        );
+        const fx = first.x - 14;
+        const fy = first.y - 14;
+        const fw = last.x + last.w - first.x + 28;
+        const fh = last.y + last.h - first.y + 28;
+
+        // Mounting steel rods to wall
+        g.fillStyle = '#2B3646';
+        g.fillRect(fx - 26, fy + 24, 26, 8);
+        g.fillRect(fx - 26, fy + fh - 32, 26, 8);
+        g.fillRect(fx + fw, fy + 24, 26, 8);
+        g.fillRect(fx + fw, fy + fh - 32, 26, 8);
+
+        ctx.art.drawCelRect(g, fx, fy, fw, fh, 16, '#1B2534');
 
         for (const t of tiles) {
           const { x, y, w: tw, h: th } = t.rect;
-          ctx.art.drawCelRect(g, x, y, tw, th, 12, t.on ? t.color : '#111824', false);
           if (t.on) {
             g.save();
-            g.fillStyle = 'rgba(255,255,255,0.22)';
-            g.fillRect(x + 6, y + 6, tw - 12, 8);
+            g.shadowColor = t.color;
+            g.shadowBlur = 16;
+            ctx.art.drawCelRect(g, x, y, tw, th, 12, t.color, false);
             g.restore();
+            g.fillStyle = 'rgba(255,255,255,0.24)';
+            g.fillRect(x + 6, y + 6, tw - 12, 8);
+          } else {
+            ctx.art.drawCelRect(g, x, y, tw, th, 12, '#111824', false);
           }
-          ctx.art.drawCelText(
-            g,
-            t.sym,
-            x + tw / 2,
-            y + th / 2 + 2,
-            Math.min(34, th * 0.48),
-            t.on ? ctx.palette.ink : '#334458'
-          );
-          if (!t.on) {
-            ctx.art.drawCelText(g, 'TAP', x + tw / 2, y + th - 12, 11, ctx.palette.periwinkle);
+          const fontSize = Math.min(34, th * 0.48);
+          if (t.on) {
+            g.save();
+            g.fillStyle = ctx.palette.ink;
+            g.font = `800 ${fontSize}px 'Space Grotesk', sans-serif`;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText(t.sym, x + tw / 2, y + th / 2 + 2);
+            g.restore();
+          } else {
+            ctx.art.drawCelText(g, t.sym, x + tw / 2, y + th / 2 + 2, fontSize, '#465D78');
+            ctx.art.drawCelText(g, 'TAP', x + tw / 2, y + th - 12, 11, ctx.palette.cabYellow);
           }
         }
 
@@ -154,9 +182,9 @@ export default {
         ctx.art.drawCelText(
           g,
           remaining === 0 ? 'OPEN FOR BUSINESS!' : `TAP ${remaining} DARK ${remaining === 1 ? 'TUBE' : 'TUBES'}!`,
-          w / 2,
-          24,
-          18,
+          w / 2 + 16,
+          26,
+          17,
           remaining === 0 ? ctx.palette.mint : ctx.palette.cabYellow
         );
       },

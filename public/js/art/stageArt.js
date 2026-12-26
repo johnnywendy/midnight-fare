@@ -354,10 +354,19 @@ export const STAGE_ART = {
     g.font = `800 ${size}px 'Space Grotesk', system-ui, sans-serif`;
     g.textAlign = align;
     g.textBaseline = 'middle';
-    g.lineWidth = Math.max(4, size * 0.18);
-    g.lineJoin = 'round';
-    g.strokeStyle = PALETTE.ink;
-    g.strokeText(text, x, y);
+    const isDarkFill =
+      fill === PALETTE.ink ||
+      fill === '#10151C' ||
+      fill === '#0D131D' ||
+      fill === '#121821' ||
+      fill === '#000' ||
+      fill === '#000000';
+    if (!isDarkFill) {
+      g.lineWidth = Math.max(4, size * 0.18);
+      g.lineJoin = 'round';
+      g.strokeStyle = PALETTE.ink;
+      g.strokeText(text, x, y);
+    }
     g.fillStyle = fill;
     g.fillText(text, x, y);
     g.restore();

@@ -5,7 +5,7 @@ export default {
   id: 'ticket-gate',
   title: 'Rush Hour Gate',
   verb: 'TAP THE IC CARD!',
-  hint: 'Drag your mint IC card onto the glowing blue scanner!',
+  hint: 'Drag Hana’s mint IC card onto the glowing blue scanner!',
   controlTag: 'DRAG',
   durationMs: 5600,
   modes: ['vs', 'coop', 'survival', 'endless'],
@@ -23,17 +23,20 @@ export default {
     const keys = new Set();
 
     function getPadPos() {
-      const sway = ctx.difficulty >= 2 ? Math.sin(ctx.elapsed * (1.8 + ctx.difficulty * 0.7) + padPhase) * (ctx.width * 0.14) : 0;
+      const sway =
+        ctx.difficulty >= 2
+          ? Math.sin(ctx.elapsed * (1.8 + ctx.difficulty * 0.7) + padPhase) * (ctx.width * 0.14)
+          : 0;
       return {
         x: clamp(ctx.width * 0.68 + sway, ctx.width * 0.48, ctx.width - 78),
-        y: ctx.height * 0.44,
+        y: ctx.height * 0.45,
       };
     }
 
     function checkScan() {
       if (finished) return;
       const pad = getPadPos();
-      if (dist(cardX, cardY, pad.x, pad.y) < 52) {
+      if (dist(cardX, cardY, pad.x, pad.y) < 54) {
         finished = true;
         ctx.fx.hitstop(0.055);
         ctx.audio.playBeepIC();
@@ -85,42 +88,60 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        // Tokyo station tile concourse
+        // Tokyo JR station concourse floor tiles + LED directional arrows
         g.fillStyle = '#182433';
         g.fillRect(0, 0, w, h);
-        g.fillStyle = 'rgba(245, 239, 224, 0.06)';
+        g.fillStyle = 'rgba(245, 239, 224, 0.05)';
         for (let y = 0; y < h; y += 44) g.fillRect(0, y, w, 2);
 
         const pad = getPadPos();
-        const gateW = Math.min(260, w * 0.62);
-        const leftPillarX = pad.x - gateW + 30;
-        const pillarY = h * 0.24;
+        const gateW = Math.min(254, w * 0.6);
+        const leftPillarX = Math.max(82, pad.x - gateW + 30);
+        const pillarY = h * 0.25;
         const pillarH = h * 0.44;
+        const laneMid = (leftPillarX + 54 + pad.x - 36) / 2;
 
-        // Left & right brushed steel ticket gate pillars
+        // Floor green LED chevrons leading through the turnstile
+        g.save();
+        g.globalAlpha = finished ? 0.8 : 0.28;
+        for (let i = 0; i < 3; i++) {
+          const cy = pillarY + pillarH - 22 - i * 36 - ((ctx.elapsed * 40) % 24);
+          ctx.art.drawCelText(g, '▲', laneMid, cy, 18, ctx.palette.mint);
+        }
+        g.restore();
+
+        // Hana commuter cameo in top-left!
+        const hanaSize = w < 440 ? 48 : 58;
+        ctx.cast.drawInset(g, 'alpaca', finished ? 'hyped' : dragging ? 'happy' : 'shocked', 12, 10, hanaSize, {
+          tilt: -0.04,
+          label: 'HANA',
+          badgeColor: ctx.palette.mint,
+        });
+
+        // Left & right brushed steel JR ticket gate pillars
         ctx.art.drawCelRect(g, leftPillarX, pillarY, 54, pillarH, 10, '#8FA1B3');
         ctx.art.drawCelRect(g, pad.x - 36, pillarY, 72, pillarH, 10, '#A5B6C7');
 
-        // Closing crimson gate flaps (swing open mint green on scan!)
-        const flapLen = (gateW - 96) * (1 - gateOpen) * 0.5;
+        // Closing crimson gate flaps
+        const flapLen = (pad.x - 36 - (leftPillarX + 54)) * (1 - gateOpen) * 0.48;
         if (flapLen > 4) {
           ctx.art.drawCelRect(g, leftPillarX + 54, pillarY + pillarH * 0.38, flapLen, 22, 6, ctx.palette.meterRed, false);
           ctx.art.drawCelRect(g, pad.x - 36 - flapLen, pillarY + pillarH * 0.38, flapLen, 22, 6, ctx.palette.meterRed, false);
         }
 
-        // Overhead green/red arrow indicator
-        ctx.art.drawCelRect(g, (leftPillarX + pad.x) / 2 - 44, pillarY - 46, 88, 34, 8, '#0D131C');
+        // Overhead JR green/amber gate header
+        ctx.art.drawCelRect(g, laneMid - 54, pillarY - 46, 108, 34, 8, '#0D131C');
         ctx.art.drawCelText(
           g,
-          finished ? '▲ OPEN' : 'IC ONLY',
-          (leftPillarX + pad.x) / 2,
+          finished ? '▲ OPEN!' : 'IC ONLY',
+          laneMid,
           pillarY - 29,
           15,
           finished ? ctx.palette.mint : ctx.palette.cabYellow
         );
 
-        // Glowing cyan IC Card Reader Pad on right pillar
-        const pulse = 1 + Math.sin(ctx.elapsed * 10) * 0.09;
+        // Glowing cyan IC Card Reader Pad (crisp unstroked text!)
+        const pulse = 1 + Math.sin(ctx.elapsed * 10) * 0.08;
         g.save();
         g.translate(pad.x, pad.y);
         g.scale(pulse, pulse);
@@ -130,15 +151,20 @@ export default {
         roundRect(g, -30, -34, 60, 68, 10);
         g.fill();
         g.stroke();
-        ctx.art.drawCelText(g, 'IC', 0, -4, 22, ctx.palette.ink);
-        ctx.art.drawCelText(g, 'TOUCH', 0, 18, 10, ctx.palette.ink);
+        g.fillStyle = ctx.palette.ink;
+        g.font = `800 22px 'Space Grotesk', sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('IC', 0, -5);
+        g.font = `800 10px 'JetBrains Mono', monospace`;
+        g.fillText('TOUCH', 0, 17);
         g.restore();
 
-        // Dashed guide arrow from IC card to pad before scan
+        // Dashed guide arrow from IC card to pad
         if (!finished) {
           g.save();
           g.setLineDash([8, 8]);
-          g.strokeStyle = 'rgba(77, 208, 162, 0.45)';
+          g.strokeStyle = 'rgba(77, 208, 162, 0.5)';
           g.lineWidth = 3;
           g.beginPath();
           g.moveTo(cardX, cardY);
@@ -147,7 +173,7 @@ export default {
           g.restore();
         }
 
-        // Draggable Suica-style Mint IC Card
+        // Draggable Suica-style Mint IC Card with crisp unstroked label
         g.save();
         g.translate(cardX, cardY);
         g.rotate(dragging ? -0.08 : 0.04);
@@ -157,7 +183,11 @@ export default {
         g.strokeStyle = ctx.palette.ink;
         g.lineWidth = 2;
         g.strokeRect(-36, -16, 22, 16);
-        ctx.art.drawCelText(g, 'CAB-IC', 10, 4, 14, ctx.palette.ink);
+        g.fillStyle = ctx.palette.ink;
+        g.font = `800 13px 'JetBrains Mono', monospace`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('CAB-IC', 12, 3);
         g.restore();
       },
       onTimeout() {

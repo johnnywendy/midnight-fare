@@ -7,7 +7,7 @@ export default {
   hint: 'Swipe across the foggy cab windshield',
   controlTag: 'SWIPE',
   durationMs: 6100,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'shared-gauge',
   isBoss: false,
 
@@ -35,10 +35,10 @@ export default {
           rad: 26 + rng() * 14,
           hue:
             rng() < 0.35
-              ? 'rgba(242, 184, 75, 0.42)'
+              ? 'rgba(242, 184, 75, 0.44)'
               : rng() < 0.68
-                ? 'rgba(141, 167, 201, 0.5)'
-                : 'rgba(227, 75, 66, 0.32)',
+                ? 'rgba(141, 167, 201, 0.52)'
+                : 'rgba(227, 75, 66, 0.34)',
           wiped: false,
         });
         total++;
@@ -50,8 +50,8 @@ export default {
     function wipeAt(x, y) {
       if (finished && ctx.mode !== 'coop') return;
       trail.push({ x, y, life: 0.28 });
-      targetWiperAngle = clamp(((x / Math.max(1, ctx.width)) - 0.5) * 2.2, -1.1, 1.1);
-      const brush = Math.max(50, Math.min(ctx.width, ctx.height) * 0.13);
+      targetWiperAngle = clamp((x / Math.max(1, ctx.width) - 0.5) * 2.2, -1.1, 1.1);
+      const brush = Math.max(52, Math.min(ctx.width, ctx.height) * 0.135);
       let newlyCleared = 0;
 
       for (const s of spots) {
@@ -89,7 +89,7 @@ export default {
         }
         ctx.fx.hitstop(0.05);
         ctx.audio.playWin();
-        ctx.fx.burst(ctx.width / 2, ctx.height / 2, ctx.palette.mint, 22);
+        ctx.fx.burst(ctx.width / 2, ctx.height / 2, ctx.palette.mint, 24);
         ctx.fx.popup('CRYSTAL CLEAR!', ctx.width / 2, ctx.height * 0.42, ctx.palette.mint, 28);
         if (ctx.mode !== 'coop') {
           ctx.complete(true, ctx.timeRemainingRatio());
@@ -120,7 +120,7 @@ export default {
       },
       update(dt) {
         if (slashCooldown > 0) slashCooldown = Math.max(0, slashCooldown - dt);
-        wiperAngle += (targetWiperAngle - wiperAngle) * Math.min(1, dt * 14);
+        wiperAngle += (targetWiperAngle - wiperAngle) * Math.min(1, dt * 15);
         for (let i = trail.length - 1; i >= 0; i--) {
           trail[i].life -= dt;
           if (trail[i].life <= 0) trail.splice(i, 1);
@@ -130,10 +130,10 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        ctx.art.drawNightBackdrop(g, w, h, ctx.elapsed, 0.85);
+        ctx.art.drawNightBackdrop(g, w, h, ctx.elapsed, 0.88);
 
         const fogOpacity = Math.max(0, 0.74 * (1 - cleared / total));
-        g.fillStyle = `rgba(24, 42, 58, ${fogOpacity})`;
+        g.fillStyle = `rgba(22, 40, 56, ${fogOpacity})`;
         g.fillRect(0, 0, w, h);
 
         for (const s of spots) {
@@ -141,39 +141,41 @@ export default {
           const sx = s.nx * w;
           const sy = s.ny * h;
           g.fillStyle = s.hue;
-          g.strokeStyle = 'rgba(245, 239, 224, 0.4)';
+          g.strokeStyle = 'rgba(245, 239, 224, 0.42)';
           g.lineWidth = 2.2;
           g.beginPath();
           g.arc(sx, sy, s.rad, 0, Math.PI * 2);
           g.fill();
           g.stroke();
 
-          g.fillStyle = 'rgba(255,255,255,0.48)';
+          g.fillStyle = 'rgba(255,255,255,0.5)';
           g.beginPath();
           g.arc(sx - s.rad * 0.3, sy - s.rad * 0.3, s.rad * 0.18, 0, Math.PI * 2);
           g.fill();
         }
 
-        // Animated mechanical windshield wiper blade pivoting from dashboard
-        g.save();
-        g.translate(w * 0.5, h * 0.88);
-        g.rotate(wiperAngle);
-        g.strokeStyle = ctx.palette.ink;
-        g.lineWidth = 9;
-        g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(0, -h * 0.72);
-        g.stroke();
-        g.strokeStyle = '#4B5D70';
-        g.lineWidth = 4;
-        g.beginPath();
-        g.moveTo(0, -10);
-        g.lineTo(0, -h * 0.7);
-        g.stroke();
-        g.restore();
+        // Dual synchronized mechanical cab windshield wiper blades!
+        for (const pivotX of [w * 0.34, w * 0.68]) {
+          g.save();
+          g.translate(pivotX, h * 0.87);
+          g.rotate(wiperAngle);
+          g.strokeStyle = ctx.palette.ink;
+          g.lineWidth = 8;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(0, -h * 0.64);
+          g.stroke();
+          g.strokeStyle = '#53677A';
+          g.lineWidth = 3.5;
+          g.beginPath();
+          g.moveTo(0, -10);
+          g.lineTo(0, -h * 0.62);
+          g.stroke();
+          g.restore();
+        }
 
-        // Swipe trail
+        // Swipe squeegee trail
         if (trail.length > 1) {
           g.save();
           g.strokeStyle = ctx.palette.mint;
@@ -187,19 +189,25 @@ export default {
           g.restore();
         }
 
-        // Dashboard rim & rearview mirror
+        // Cab dashboard + glowing analog dials
         g.fillStyle = '#141B24';
         g.strokeStyle = ctx.palette.ink;
         g.lineWidth = 4;
-        g.fillRect(0, h * 0.86, w, h * 0.14);
+        g.fillRect(0, h * 0.85, w, h * 0.15);
         g.beginPath();
-        g.moveTo(0, h * 0.86);
-        g.lineTo(w, h * 0.86);
+        g.moveTo(0, h * 0.85);
+        g.lineTo(w, h * 0.85);
         g.stroke();
 
-        ctx.art.drawCelRect(g, w / 2 - 58, 8, 116, 26, 8, '#1F2A38');
+        // Glowing rearview mirror with Goro's eyes reflecting inside!
+        const mirW = 140;
+        ctx.art.drawCelRect(g, w / 2 - mirW / 2, 8, mirW, 38, 9, '#1B2533');
+        const goroExpr = finished ? 'cool' : cleared / total > 0.4 ? 'idle' : 'shocked';
+        ctx.cast.drawHeadToken(g, 'walrus', goroExpr, w / 2 - 36, 27, 15);
+        ctx.art.drawCelText(g, finished ? 'CLEAR!' : 'SO FOGGY', w / 2 + 18, 27, 13, finished ? ctx.palette.mint : ctx.palette.cream);
+
         const pct = Math.min(100, Math.round((cleared / (total * goalRatio)) * 100));
-        ctx.art.drawCelText(g, `WIPE ${pct}%`, w / 2, h * 0.93, 18, ctx.palette.cabYellow);
+        ctx.art.drawCelText(g, `WIPED ${pct}%`, w / 2, h * 0.925, 18, ctx.palette.cabYellow);
       },
       onTimeout() {
         if (!finished) {

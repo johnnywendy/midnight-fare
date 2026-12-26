@@ -5,10 +5,10 @@ export default {
   id: 'coin-catch',
   title: 'Tip Rain',
   verb: 'CATCH THE TIPS!',
-  hint: 'Drag the cabbie cap to catch ¥500 gold coins!',
+  hint: 'Drag Goro’s cabbie cap to catch ¥500 gold coins!',
   controlTag: 'DRAG',
   durationMs: 6400,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'shared-gauge',
   isBoss: false,
 
@@ -21,13 +21,14 @@ export default {
     let finished = false;
     let spawnTimer = 0.1;
     let capBounce = 0;
+    let bootHitTimer = 0;
     const keys = new Set();
-    const drops = []; // { x, y, vy, kind: 'coin' | 'boot', rot, vrot }
+    const drops = [];
 
     function spawnDrop() {
       const isBad = rng() < (ctx.difficulty === 1 ? 0.2 : 0.28);
       drops.push({
-        x: 34 + rng() * (ctx.width - 68),
+        x: 36 + rng() * (ctx.width - 72),
         y: -24,
         vy: 190 + ctx.difficulty * 45 + rng() * 80,
         kind: isBad ? 'boot' : 'coin',
@@ -50,10 +51,11 @@ export default {
         keys.delete(key.toLowerCase());
       },
       update(dt) {
+        if (bootHitTimer > 0) bootHitTimer = Math.max(0, bootHitTimer - dt);
         const kSpeed = 420;
         if (keys.has('arrowleft') || keys.has('a')) targetX -= kSpeed * dt;
         if (keys.has('arrowright') || keys.has('d')) targetX += kSpeed * dt;
-        targetX = clamp(targetX, 46, ctx.width - 46);
+        targetX = clamp(targetX, 48, ctx.width - 48);
         capX += (targetX - capX) * Math.min(1, dt * 18);
         capBounce *= Math.pow(0.001, dt);
 
@@ -65,13 +67,13 @@ export default {
           spawnTimer = Math.max(0.28, 0.54 - ctx.difficulty * 0.08);
         }
 
-        const capY = ctx.height * 0.8;
+        const capY = ctx.height * 0.78;
         for (let i = drops.length - 1; i >= 0; i--) {
           const d = drops[i];
           d.y += d.vy * dt;
           d.rot += d.vrot * dt;
 
-          if (Math.abs(d.y - capY) < 28 && Math.abs(d.x - capX) < 52) {
+          if (Math.abs(d.y - capY) < 30 && Math.abs(d.x - capX) < 54) {
             drops.splice(i, 1);
             if (d.kind === 'coin') {
               caught += 1;
@@ -93,6 +95,7 @@ export default {
               }
             } else {
               caught = Math.max(0, caught - 1);
+              bootHitTimer = 0.6;
               ctx.audio.playFail();
               ctx.fx.shake(9, 0.22);
               ctx.fx.burst(d.x, capY, ctx.palette.meterRed, 12);
@@ -119,6 +122,11 @@ export default {
           g.strokeStyle = ctx.palette.ink;
           g.lineWidth = 3;
           if (d.kind === 'coin') {
+            // Golden gleam aura
+            g.fillStyle = 'rgba(240, 190, 66, 0.25)';
+            g.beginPath();
+            g.arc(0, 0, 24, 0, Math.PI * 2);
+            g.fill();
             g.fillStyle = ctx.palette.cabYellow;
             g.beginPath();
             g.arc(0, 0, 18, 0, Math.PI * 2);
@@ -126,11 +134,14 @@ export default {
             g.stroke();
             g.fillStyle = ctx.palette.cream;
             g.beginPath();
-            g.arc(0, 0, 11, 0, Math.PI * 2);
+            g.arc(0, 0, 12, 0, Math.PI * 2);
             g.fill();
-            ctx.art.drawCelText(g, '¥', 0, 1, 16, ctx.palette.ink);
+            g.fillStyle = ctx.palette.ink;
+            g.font = `800 15px 'JetBrains Mono', monospace`;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText('¥', 0, 1);
           } else {
-            // Soggy dark-red rain boot
             g.fillStyle = '#52404B';
             roundRect(g, -12, -16, 16, 26, 4);
             g.fill();
@@ -142,8 +153,8 @@ export default {
           g.restore();
         }
 
-        // Goro's inverted cabbie cap catching coins
-        const capY = h * 0.8;
+        // Goro holding his inverted cabbie cap cleanly above his head!
+        const capY = h * 0.69;
         g.save();
         g.translate(capX, capY);
         g.scale(1 + capBounce * 0.4, 1 - capBounce * 0.3);
@@ -155,17 +166,18 @@ export default {
         g.closePath();
         g.fill();
         g.stroke();
-        // Yellow cab badge on cap
         g.fillStyle = ctx.palette.cabYellow;
         roundRect(g, -14, 10, 28, 10, 3);
         g.fill();
         g.stroke();
-        // Brim
         g.fillStyle = '#19202B';
         roundRect(g, -48, -6, 96, 10, 5);
         g.fill();
         g.stroke();
         g.restore();
+
+        const goroExpr = finished ? 'hyped' : bootHitTimer > 0 ? 'shocked' : capBounce > 0.08 ? 'happy' : 'cool';
+        ctx.cast.drawHeadToken(g, 'walrus', goroExpr, capX, capY + 62, 23);
 
         // Top coin counter
         ctx.art.drawCelRect(g, w / 2 - 90, 14, 180, 34, 10, '#101621');

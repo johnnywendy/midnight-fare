@@ -529,9 +529,10 @@ function renderCurrentView() {
 socketClient.onMessage((msg) => {
   switch (msg.type) {
     case '_socket_open': {
+      const hasDirectPractice = new URLSearchParams(window.location.search).has('practice');
       const savedCode = sessionStorage.getItem('mf_room');
       const savedToken = sessionStorage.getItem('mf_token');
-      if (savedCode && savedToken && state.view !== 'title') {
+      if (savedCode && savedToken && !hasDirectPractice && state.view !== 'title' && state.view !== 'practice-play') {
         socketClient.send({
           type: 'join_room',
           code: savedCode,
@@ -792,3 +793,8 @@ socketClient.onMessage((msg) => {
 startBackgroundCanvas();
 renderCurrentView();
 socketClient.connect();
+
+const directPractice = new URLSearchParams(window.location.search).get('practice');
+if (directPractice) {
+  setTimeout(() => launchPracticeGame(directPractice), 120);
+}

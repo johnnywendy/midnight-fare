@@ -4,10 +4,10 @@ export default {
   id: 'crosswalk-dodge',
   title: 'Shibuya Dodge',
   verb: 'DODGE THE CROWD!',
-  hint: 'Drag to weave through umbrellas until time runs out',
+  hint: 'Drag Kenji to weave through rainy umbrellas!',
   controlTag: 'DRAG',
   durationMs: 6200,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'quota',
   isBoss: false,
 
@@ -22,6 +22,7 @@ export default {
     let finished = false;
     let spawnTimer = 0;
     let nearMisses = 0;
+    let closeFlash = 0;
 
     const umbrellaColors = ['#E34B42', '#3E6A7D', '#F5EFE0', '#7D5BA6', '#4DD0A2'];
     const walkers = [];
@@ -77,6 +78,7 @@ export default {
         keys.delete(key.toLowerCase());
       },
       update(dt) {
+        if (closeFlash > 0) closeFlash = Math.max(0, closeFlash - dt);
         if (finished) return;
 
         const kSpeed = 360;
@@ -96,7 +98,7 @@ export default {
           spawnTimer = Math.max(0.24, 0.58 - ctx.difficulty * 0.11);
         }
 
-        const playerR = 16;
+        const playerR = 17;
         for (const u of walkers) {
           u.x += u.vx * dt;
           u.y += u.vy * dt;
@@ -115,6 +117,7 @@ export default {
           } else if (!u.grazed && d < playerR + u.r + 14) {
             u.grazed = true;
             nearMisses += 1;
+            closeFlash = 0.45;
             ctx.audio.playCoin(1.2);
             ctx.fx.burst((px + u.x) / 2, (py + u.y) / 2, ctx.palette.cabYellow, 6);
             ctx.fx.popup('CLOSE!', px, py - 24, ctx.palette.cabYellow, 18);
@@ -125,61 +128,64 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        g.fillStyle = '#1B2532';
+        // Wet Shibuya scramble asphalt
+        g.fillStyle = '#192330';
         g.fillRect(0, 0, w, h);
 
-        // Diagonal zebra crosswalk
+        // Glowing Shibuya neon billboard wash along top & bottom edges
+        const topGlow = g.createLinearGradient(0, 0, 0, 80);
+        topGlow.addColorStop(0, 'rgba(240, 190, 66, 0.22)');
+        topGlow.addColorStop(1, 'rgba(240, 190, 66, 0)');
+        g.fillStyle = topGlow;
+        g.fillRect(0, 0, w, 80);
+
+        // Iconic criss-cross diagonal Shibuya zebra stripes
         g.save();
         g.fillStyle = 'rgba(245, 239, 224, 0.16)';
         g.translate(w / 2, h / 2);
-        g.rotate(-0.22);
-        for (let sx = -w; sx < w; sx += 54) {
-          g.fillRect(sx, -h, 24, h * 2);
-        }
+        g.rotate(-0.26);
+        for (let sx = -w; sx < w; sx += 54) g.fillRect(sx, -h, 24, h * 2);
+        g.rotate(0.52);
+        g.fillStyle = 'rgba(245, 239, 224, 0.08)';
+        for (let sx = -w; sx < w; sx += 64) g.fillRect(sx, -h, 20, h * 2);
         g.restore();
 
         // Ambient rain puddle ripples
-        g.strokeStyle = 'rgba(141, 167, 201, 0.22)';
+        g.strokeStyle = 'rgba(141, 167, 201, 0.24)';
         g.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
-          const rp = ((ctx.elapsed * 0.9 + i * 0.37) % 1);
+          const rp = (ctx.elapsed * 0.9 + i * 0.37) % 1;
           const rx = ((i * 197 + 90) % Math.max(120, w - 60)) + 30;
           const ry = ((i * 131 + 70) % Math.max(120, h - 60)) + 30;
-          g.globalAlpha = (1 - rp) * 0.4;
+          g.globalAlpha = (1 - rp) * 0.42;
           g.beginPath();
           g.arc(rx, ry, 6 + rp * 26, 0, Math.PI * 2);
           g.stroke();
         }
         g.globalAlpha = 1;
 
-        // Player golden umbrella badge
+        // Player: Kenji the Shiba Courier weaving through the crowd!
         g.save();
         g.translate(px, py);
-        g.fillStyle = 'rgba(10,14,20,0.45)';
+        // Golden glowing ring around Kenji so player ALWAYS spots themselves instantly!
+        g.fillStyle = 'rgba(240, 190, 66, 0.3)';
         g.beginPath();
-        g.ellipse(4, 6, 17, 17, 0, 0, Math.PI * 2);
+        g.arc(0, 0, 26, 0, Math.PI * 2);
         g.fill();
-
-        g.fillStyle = hit ? ctx.palette.meterRed : ctx.palette.cabYellow;
-        g.strokeStyle = ctx.palette.ink;
-        g.lineWidth = 3.2;
+        g.strokeStyle = hit ? ctx.palette.meterRed : ctx.palette.cabYellow;
+        g.lineWidth = 3.5;
         g.beginPath();
-        g.arc(0, 0, 17, 0, Math.PI * 2);
-        g.fill();
+        g.arc(0, 0, 22, 0, Math.PI * 2);
         g.stroke();
-
-        g.fillStyle = ctx.palette.cream;
-        g.beginPath();
-        g.arc(0, 0, 6, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
+        const kenjiExpr = hit ? 'shocked' : closeFlash > 0 ? 'hyped' : 'cool';
+        ctx.cast.drawHeadToken(g, 'shiba', kenjiExpr, 0, 0, 19);
         g.restore();
 
-        // Umbrellas
+        // Commuters with cel-shaded umbrellas
         for (const u of walkers) {
           g.save();
           g.translate(u.x, u.y);
-          g.fillStyle = 'rgba(10,14,20,0.4)';
+          g.fillStyle = 'rgba(10,14,20,0.42)';
           g.beginPath();
           g.arc(5, 6, u.r, 0, Math.PI * 2);
           g.fill();
@@ -208,12 +214,16 @@ export default {
           g.restore();
         }
 
+        // Shibuya Crossing LED Walk Signal badge at top-left
+        ctx.art.drawCelRect(g, 12, 12, 86, 30, 8, '#0D131C', false);
+        ctx.art.drawCelText(g, '渋谷 WALK', 55, 27, 13, ctx.palette.mint);
+
         ctx.art.drawCelText(
           g,
-          nearMisses > 0 ? `CLOSE CALLS ×${nearMisses}` : 'DRAG TO DODGE!',
+          nearMisses > 0 ? `CLOSE CALLS ×${nearMisses}` : 'DRAG KENJI TO DODGE!',
           w / 2,
-          24,
-          18,
+          26,
+          17,
           nearMisses > 0 ? ctx.palette.cabYellow : ctx.palette.cream
         );
       },

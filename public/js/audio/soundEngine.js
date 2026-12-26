@@ -11,9 +11,11 @@ class SoundEngine {
     this.tempoScale = 1.0;
     this.gear = 1;
     this.musicActive = false;
+    this.userGestured = false;
   }
 
   unlock() {
+    this.userGestured = true;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -25,7 +27,8 @@ class SoundEngine {
   }
 
   haptic(pattern = 12) {
-    if (this.muted) return;
+    if (this.muted || !this.userGestured) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try {
       navigator.vibrate?.(pattern);
     } catch {

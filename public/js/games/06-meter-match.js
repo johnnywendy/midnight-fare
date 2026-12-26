@@ -8,7 +8,7 @@ export default {
   hint: 'Tap when the glowing needle enters GOLD',
   controlTag: 'TAP',
   durationMs: 5600,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'quota',
   isBoss: false,
 
@@ -24,6 +24,7 @@ export default {
     let needle = 0.5;
     let locked = false;
     let passed = false;
+    let leverAnim = 0;
 
     function lock() {
       if (locked) return;
@@ -60,7 +61,10 @@ export default {
         if (key === ' ' || key === 'Enter') lock();
       },
       update(dt) {
-        if (locked) return;
+        if (locked) {
+          leverAnim = Math.min(1, leverAnim + dt * 7);
+          return;
+        }
         phase += dt * sweepSpeed * Math.PI;
         needle = 0.5 + 0.48 * Math.sin(phase);
       },
@@ -68,10 +72,19 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        g.fillStyle = '#141B26';
+        // Warm late-night taxi cab interior backdrop
+        g.fillStyle = '#131A24';
         g.fillRect(0, 0, w, h);
-        g.fillStyle = '#1C2636';
+        // Windshield night sky strip at top with drifting streetlights
+        g.fillStyle = '#1C2A3C';
         g.fillRect(0, 0, w, h * 0.22);
+        for (let i = 0; i < 6; i++) {
+          const lx = ((i * 150 + ctx.elapsed * 90) % (w + 60)) - 30;
+          g.fillStyle = i % 2 === 0 ? 'rgba(242, 184, 75, 0.35)' : 'rgba(227, 75, 66, 0.28)';
+          g.beginPath();
+          g.arc(lx, h * 0.11, 10, 0, Math.PI * 2);
+          g.fill();
+        }
         g.strokeStyle = ctx.palette.ink;
         g.lineWidth = 4;
         g.beginPath();
@@ -79,24 +92,55 @@ export default {
         g.lineTo(w, h * 0.22);
         g.stroke();
 
+        // Goro (driver) & Sora (passenger) live reaction cameos flanking the top bar!
+        const inset = w < 440 ? 48 : 60;
+        const goroExpr = locked ? (passed ? 'hyped' : 'shocked') : 'idle';
+        const soraExpr = locked ? (passed ? 'cool' : 'shocked') : 'idle';
+        ctx.cast.drawInset(g, 'walrus', goroExpr, 12, 10, inset, { tilt: -0.05, label: 'GORO' });
+        ctx.cast.drawInset(g, 'crane', soraExpr, w - inset - 12, 10, inset, {
+          tilt: 0.05,
+          label: 'SORA',
+          badgeColor: ctx.palette.mint,
+        });
+
         // Glowing analog cab status lamp ("HIRED" / "PAID")
         const lampFill = locked ? (passed ? ctx.palette.mint : ctx.palette.meterRed) : ctx.palette.meterRed;
         ctx.art.drawCelRect(g, w / 2 - 64, 14, 128, 30, 8, lampFill);
-        ctx.art.drawCelText(g, locked ? (passed ? 'PAID!' : 'OVER!') : 'HIRED', w / 2, 29, 15, ctx.palette.ink);
+        ctx.art.drawCelText(g, locked ? (passed ? 'PAID!' : 'OVER!') : '賃走 HIRED', w / 2, 29, 14, locked && passed ? ctx.palette.ink : ctx.palette.cream);
 
-        // Retro Taxi Meter Housing
-        const mw = Math.min(460, w - 32);
-        const mh = Math.min(250, h * 0.62);
-        const mx = (w - mw) / 2;
-        const my = (h - mh) / 2 + 16;
+        // Retro Taxi Meter Housing + Mechanical Flag Lever on right side
+        const mw = Math.min(430, w - 58);
+        const mh = Math.min(244, h * 0.6);
+        const mx = (w - mw) / 2 - 8;
+        const my = (h - mh) / 2 + 20;
+
+        // Mechanical lever arm snapping down on lock!
+        g.save();
+        g.translate(mx + mw, my + mh * 0.45);
+        g.rotate(-0.6 + leverAnim * 1.1);
+        g.fillStyle = '#9BAAB8';
+        g.strokeStyle = ctx.palette.ink;
+        g.lineWidth = 3;
+        roundRect(g, -4, -52, 10, 56, 4);
+        g.fill();
+        g.stroke();
+        g.fillStyle = ctx.palette.meterRed;
+        g.beginPath();
+        g.arc(1, -54, 12, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.restore();
 
         ctx.art.drawCelRect(g, mx, my, mw, mh, 18, '#232F3F');
+        // Wood-grain dashboard accent strip
+        g.fillStyle = '#6B462C';
+        g.fillRect(mx + 12, my + mh - 14, mw - 24, 6);
 
         // Crimson LED readout screen
         const sx = mx + 20;
-        const sy = my + 20;
+        const sy = my + 18;
         const sw = mw - 40;
-        const sh = 66;
+        const sh = 64;
         ctx.art.drawCelRect(g, sx, sy, sw, sh, 10, '#0B0E13', false);
 
         const displayedYen = 420 + Math.round(needle * 180) * 10;
@@ -113,12 +157,12 @@ export default {
           : inZoneNow
             ? ctx.palette.cabYellow
             : ctx.palette.meterRed;
-        g.fillText(`¥${displayedYen}`, w / 2, sy + sh / 2);
+        g.fillText(`¥${displayedYen}`, mx + mw / 2, sy + sh / 2);
         g.restore();
 
         // Meter Gauge Track
         const tx = sx;
-        const ty = sy + sh + 34;
+        const ty = sy + sh + 32;
         const tw = sw;
         const th = 40;
         ctx.art.drawCelRect(g, tx, ty, tw, th, 10, '#0F1622', false);
@@ -136,7 +180,7 @@ export default {
         g.lineWidth = 2.5;
         g.stroke();
 
-        // Center bullseye notch
+        // Bullseye center notch
         g.fillStyle = ctx.palette.cream;
         g.fillRect(tx + zoneMid * tw - 2, ty + 5, 4, th - 10);
 
@@ -149,7 +193,7 @@ export default {
         g.fill();
         g.stroke();
 
-        ctx.art.drawCelText(g, `TARGET ~¥${targetYen}`, w / 2, ty + th + 28, 16, ctx.palette.cabYellow);
+        ctx.art.drawCelText(g, `TARGET ~¥${targetYen}`, mx + mw / 2, ty + th + 28, 16, ctx.palette.cabYellow);
       },
       onTimeout() {
         if (!locked) {

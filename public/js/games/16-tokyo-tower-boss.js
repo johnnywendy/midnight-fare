@@ -13,14 +13,14 @@ export default {
   hint: 'Phase 1: WIPE storm mist • Phase 2: MASH TURBO!',
   controlTag: 'BOSS',
   durationMs: 11200,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'shared-gauge',
   isBoss: true,
 
   mount(ctx) {
     const rng = seededRandom(ctx.seed);
-    let phase = 1; // 1 = wipe storm, 2 = mash turbo
-    let progress = 0; // 0..100
+    let phase = 1;
+    let progress = 0;
     let finished = false;
     let dragging = false;
     let coopBucket = 0;
@@ -28,12 +28,11 @@ export default {
     let nextLightning = 1.1;
     let turboPunch = 0;
 
-    // Phase 1 storm droplets
     const drops = [];
     for (let i = 0; i < 18; i++) {
       drops.push({
         nx: 0.14 + rng() * 0.72,
-        ny: 0.18 + rng() * 0.56,
+        ny: 0.2 + rng() * 0.52,
         r: 28 + rng() * 14,
         wiped: false,
       });
@@ -122,7 +121,7 @@ export default {
         if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt * 3);
         nextLightning -= dt;
         if (nextLightning <= 0 && phase === 1) {
-          lightningFlash = 0.75;
+          lightningFlash = 0.8;
           nextLightning = 1.6 + rng() * 1.4;
           ctx.fx.shake(4, 0.12);
         }
@@ -131,7 +130,7 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        // Sky transitions from dark midnight storm -> glowing amber Tokyo sunrise!
+        // Sky transitions from midnight typhoon -> glowing Tokyo sunrise!
         const dawn = clamp((progress - 50) / 50, 0, 1);
         const sky = g.createLinearGradient(0, 0, 0, h);
         sky.addColorStop(0, dawn > 0.3 ? '#2B2B4B' : '#0B121E');
@@ -140,10 +139,40 @@ export default {
         g.fillStyle = sky;
         g.fillRect(0, 0, w, h);
 
-        // Iconic Red/White Tokyo Tower silhouette rising ahead!
+        // Rising golden sunrise disc in Phase 2
+        if (dawn > 0.05) {
+          g.fillStyle = `rgba(240, 190, 66, ${dawn * 0.45})`;
+          g.beginPath();
+          g.arc(w * 0.5, h * 0.72 - dawn * 40, 88, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Branching anime lightning bolt during storm flashes
+        if (lightningFlash > 0.2 && phase === 1) {
+          g.save();
+          g.strokeStyle = ctx.palette.cream;
+          g.lineWidth = 4;
+          g.beginPath();
+          g.moveTo(w * 0.72, 0);
+          g.lineTo(w * 0.66, h * 0.22);
+          g.lineTo(w * 0.71, h * 0.28);
+          g.lineTo(w * 0.62, h * 0.56);
+          g.stroke();
+          g.restore();
+        }
+
+        // Iconic Red/White Tokyo Tower + Rainbow Bridge suspension cables!
         const tx = w * 0.5;
         const baseY = h * 0.74;
         g.save();
+        g.strokeStyle = 'rgba(245, 239, 224, 0.28)';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(0, baseY);
+        g.quadraticCurveTo(w * 0.25, baseY - 95, tx, baseY - 12);
+        g.quadraticCurveTo(w * 0.75, baseY - 95, w, baseY);
+        g.stroke();
+
         g.fillStyle = '#E34B42';
         g.strokeStyle = ctx.palette.ink;
         g.lineWidth = 3;
@@ -159,7 +188,7 @@ export default {
         g.strokeRect(tx - 20, baseY - 95, 40, 18);
         g.restore();
 
-        // Rainbow Bridge expressway road
+        // Rainbow Bridge expressway road & cab
         g.fillStyle = '#18212E';
         g.fillRect(0, baseY, w, h - baseY);
         ctx.art.drawTaxiSide(
@@ -172,7 +201,6 @@ export default {
         );
 
         if (phase === 1) {
-          // Storm mist & rain blobs to wipe
           g.fillStyle = 'rgba(18, 30, 44, 0.56)';
           g.fillRect(0, 0, w, h);
           for (const d of drops) {
@@ -189,26 +217,35 @@ export default {
             g.fillStyle = `rgba(245, 239, 224, ${lightningFlash * 0.35})`;
             g.fillRect(0, 0, w, h);
           }
-          ctx.art.drawCelText(g, 'PHASE 1: SWIPE STORM MIST!', w / 2, h - 28, 19, ctx.palette.cabYellow);
+          ctx.art.drawCelText(g, 'PHASE 1: SWIPE STORM MIST!', w / 2, h - 26, 18, ctx.palette.cabYellow);
         } else {
-          // Phase 2: Speedlines + Giant Turbo Pedal
           ctx.art.drawSpeedlines(g, w, h, 0.22 + turboPunch * 0.16, ctx.palette.cabYellow);
           const bw = Math.min(280, w - 48);
-          const bh = 68;
+          const bh = 66;
           const bx = (w - bw) / 2;
-          const by = h - bh - 18 + turboPunch * 4;
+          const by = h - bh - 16 + turboPunch * 4;
           ctx.art.drawCelRect(g, bx, by, bw, bh, 16, ctx.palette.cabYellow);
           ctx.art.drawCelText(g, '⚡ MASH TURBO! ⚡', w / 2, by + bh / 2 + 1, 22, ctx.palette.ink);
         }
 
+        // Goro & Mimi hype crew cameos flanking the sunrise progress bar!
+        const cameoSize = w < 440 ? 44 : 56;
+        const crewExpr = phase === 1 ? 'shocked' : 'hyped';
+        ctx.cast.drawInset(g, 'walrus', crewExpr, 10, 10, cameoSize, { tilt: -0.04, label: 'GORO' });
+        ctx.cast.drawInset(g, 'calico', crewExpr, w - cameoSize - 10, 10, cameoSize, {
+          tilt: 0.04,
+          label: 'MIMI',
+          badgeColor: ctx.palette.cabYellow,
+        });
+
         // Boss Dawn Progress Bar
-        const pbW = Math.min(340, w - 40);
+        const pbW = Math.min(280, w - cameoSize * 2 - 36);
         const pbX = (w - pbW) / 2;
-        ctx.art.drawCelRect(g, pbX, 12, pbW, 28, 10, '#101621');
+        ctx.art.drawCelRect(g, pbX, 14, pbW, 28, 10, '#101621');
         g.fillStyle = progress >= 100 ? ctx.palette.mint : phase === 2 ? ctx.palette.cabYellow : ctx.palette.periwinkle;
-        roundRect(g, pbX + 4, 16, (pbW - 8) * (progress / 100), 20, 6);
+        roundRect(g, pbX + 4, 18, (pbW - 8) * (progress / 100), 20, 6);
         g.fill();
-        ctx.art.drawCelText(g, `SUNRISE ${Math.round(progress)}%`, w / 2, 27, 14, ctx.palette.ink);
+        ctx.art.drawCelText(g, `SUNRISE ${Math.round(progress)}%`, w / 2, 28, 13, ctx.palette.cream);
       },
       onTimeout() {
         if (!finished) {

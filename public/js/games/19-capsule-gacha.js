@@ -24,7 +24,8 @@ export default {
     let coopBucket = 0;
 
     function getDialCenter() {
-      return { x: ctx.width * 0.5, y: ctx.height * 0.63 };
+      const shiftX = ctx.width > 480 ? 22 : 0;
+      return { x: ctx.width * 0.5 + shiftX, y: ctx.height * 0.63 };
     }
 
     function addSpin(radDelta) {
@@ -57,12 +58,11 @@ export default {
         ctx.fx.hitstop(0.06);
         ctx.audio.playCoin(1.25);
         ctx.audio.playWin();
-        ctx.fx.burst(ctx.width * 0.5, ctx.height * 0.84, ctx.palette.cabYellow, 26);
+        ctx.fx.burst(getDialCenter().x, ctx.height * 0.84, ctx.palette.cabYellow, 26);
         ctx.fx.popup('RARE GOLDEN DODO!!', ctx.width * 0.5, ctx.height * 0.28, ctx.palette.cabYellow, 28);
         if (ctx.mode !== 'coop') {
           ctx.complete(true, ctx.timeRemainingRatio());
         } else {
-          // Keep cranking extra capsules in Co-op!
           totalRadians = 0;
           finished = false;
         }
@@ -110,17 +110,28 @@ export default {
         const h = ctx.height;
         ctx.art.drawNightBackdrop(g, w, h, ctx.elapsed * 0.12, 0.1);
 
-        const mw = Math.min(270, w * 0.66);
+        const c = getDialCenter();
+        const mw = Math.min(266, w * 0.62);
         const mh = Math.min(350, h * 0.82);
-        const mx = (w - mw) / 2;
-        const my = (h - mh) / 2 + 10;
+        const mx = c.x - mw / 2;
+        const my = (h - mh) / 2 + 12;
 
-        // Classic Tokyo Gachapon Machine Body (cream & crimson)
+        // Hana cheering beside the Akihabara Gachapon machine!
+        const hanaSize = w < 440 ? 50 : 70;
+        const hanaX = Math.max(10, mx - hanaSize - 14);
+        const hanaY = my + mh - hanaSize - 16;
+        const hanaExpr = finished ? 'hyped' : totalRadians > 1 ? 'happy' : 'idle';
+        ctx.cast.drawInset(g, 'alpaca', hanaExpr, hanaX, hanaY, hanaSize, {
+          tilt: -0.05,
+          label: 'HANA',
+          badgeColor: ctx.palette.mint,
+        });
+
+        // Gachapon Machine Body (cream & crimson)
         ctx.art.drawCelRect(g, mx, my, mw, mh, 18, ctx.palette.cream);
-        // Crimson lower panel
         ctx.art.drawCelRect(g, mx + 6, my + mh * 0.44, mw - 12, mh * 0.54, 12, ctx.palette.meterRed, false);
 
-        // Upper clear globe window with colorful capsules!
+        // Upper clear globe window with colorful capsules + diagonal glass glare
         const gx = mx + 16;
         const gy = my + 16;
         const gw = mw - 32;
@@ -151,12 +162,24 @@ export default {
           g.fill();
           g.stroke();
         }
+        // Glass shine slash
+        g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        g.lineWidth = 5;
+        g.beginPath();
+        g.moveTo(gx + 14, gy + 30);
+        g.lineTo(gx + 34, gy + 10);
+        g.stroke();
 
-        // Chunky Spinning Chrome Crank Handle
-        const c = getDialCenter();
+        // ¥300 Akihabara price badge
+        ctx.art.drawCelRect(g, mx + mw - 64, my + mh * 0.46, 52, 22, 6, ctx.palette.cabYellow, false);
+        g.fillStyle = ctx.palette.ink;
+        g.font = `800 11px 'JetBrains Mono', monospace`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('¥300', mx + mw - 38, my + mh * 0.46 + 11);
+
+        // Spinning Chrome Crank Handle
         const r = Math.min(54, mw * 0.22);
-
-        // Circular spin arrow hint
         g.save();
         g.strokeStyle = ctx.palette.cabYellow;
         g.lineWidth = 4;
@@ -166,7 +189,6 @@ export default {
         g.stroke();
         g.restore();
 
-        // Dial base
         g.fillStyle = '#E5ECF2';
         g.strokeStyle = ctx.palette.ink;
         g.lineWidth = 3.5;
@@ -175,7 +197,6 @@ export default {
         g.fill();
         g.stroke();
 
-        // Rotating crank grip bar
         g.save();
         g.translate(c.x, c.y);
         g.rotate(dialAngle);
@@ -194,13 +215,23 @@ export default {
           g.strokeStyle = ctx.palette.ink;
           g.lineWidth = 3;
           g.beginPath();
-          g.arc(w / 2, ty + 16 + (1 - capsuleDrop) * -14, 15, 0, Math.PI * 2);
+          g.arc(c.x, ty + 16 + (1 - capsuleDrop) * -14, 15, 0, Math.PI * 2);
           g.fill();
           g.stroke();
         }
 
+        if (w > 460) {
+          ctx.cast.drawSpeech(
+            g,
+            finished ? 'GOLDEN!!' : 'Spin it!',
+            hanaX + hanaSize / 2,
+            hanaY - 24,
+            { tailSide: 'center', maxWidth: 100 }
+          );
+        }
+
         const pct = Math.min(100, Math.round((totalRadians / (Math.PI * 2 * targetTurns)) * 100));
-        ctx.art.drawCelText(g, `SPIN DIAL ${pct}%`, w / 2, 24, 19, ctx.palette.cabYellow);
+        ctx.art.drawCelText(g, `SPIN DIAL ${pct}%`, w / 2, 22, 19, ctx.palette.cabYellow);
       },
       onTimeout() {
         if (!finished) {

@@ -1,4 +1,5 @@
 import { seededRandom, clamp } from './baseGame.js';
+import { roundRect } from '../art/stageArt.js';
 
 export default {
   id: 'late-train',
@@ -7,7 +8,7 @@ export default {
   hint: 'Press & HOLD until GREEN chime, then RELEASE!',
   controlTag: 'HOLD',
   durationMs: 5900,
-  modes: ['vs', 'coop', 'survival'],
+  modes: ['vs', 'coop', 'survival', 'endless'],
   coopStyle: 'quota',
   isBoss: false,
 
@@ -92,66 +93,111 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
+        // Midnight Shinjuku station platform
         g.fillStyle = '#182433';
         g.fillRect(0, 0, w, h);
 
-        // Platform yellow tactile warning tiles
+        // Platform ceiling light bar
+        g.fillStyle = 'rgba(245, 239, 224, 0.12)';
+        g.fillRect(0, 0, w, h * 0.12);
+
+        // Platform yellow tactile braille warning tiles
         g.fillStyle = ctx.palette.cabYellow;
         g.fillRect(0, h * 0.82, w, 10);
+        g.fillStyle = 'rgba(18, 21, 28, 0.3)';
+        for (let bx = 6; bx < w; bx += 18) g.fillRect(bx, h * 0.82 + 3, 8, 4);
 
-        // Yamanote steel train car
+        // Brushed stainless-steel JR Yamanote train car
         const carY = h * 0.14;
         const carH = h * 0.68;
-        ctx.art.drawCelRect(g, 18, carY, w - 36, carH, 16, '#C8D3DC');
-        // Overhead glowing LED destination board
-        ctx.art.drawCelRect(g, 30, carY + 12, 134, 24, 6, '#0E131A', false);
-        ctx.art.drawCelText(g, '山手線 SHINJUKU', 97, carY + 24, 11, ctx.palette.amber);
-        g.fillStyle = ctx.palette.mint;
-        g.fillRect(21, carY + carH * 0.58, w - 42, 16);
-        g.strokeStyle = ctx.palette.ink;
-        g.lineWidth = 3;
-        g.strokeRect(21, carY + carH * 0.58, w - 42, 16);
+        ctx.art.drawCelRect(g, 16, carY, w - 32, carH, 16, '#C8D3DC');
+        // Stainless-steel corrugation lines
+        g.fillStyle = 'rgba(255,255,255,0.22)';
+        g.fillRect(22, carY + 8, w - 44, 6);
 
-        const doorW = Math.min(240, w * 0.54);
+        // Overhead glowing LED destination board
+        ctx.art.drawCelRect(g, 28, carY + 14, 134, 24, 6, '#0E131A', false);
+        ctx.art.drawCelText(g, '山手線 SHINJUKU', 95, carY + 26, 11, ctx.palette.amber);
+
+        // Right-side lit train window with Hana waving inside!
+        const doorW = Math.min(220, w * 0.48);
         const doorH = carH * 0.84;
         const doorX = (w - doorW) / 2;
         const doorY = carY + carH - doorH;
 
+        const rightWinX = doorX + doorW + 18;
+        const rightWinW = w - 34 - rightWinX;
+        if (rightWinW > 64) {
+          ctx.art.drawCelRect(g, rightWinX, carY + 46, rightWinW, carH * 0.36, 10, '#2B3E52', false);
+          ctx.cast.drawHeadToken(
+            g,
+            'alpaca',
+            finished ? (passed ? 'hyped' : 'shocked') : holding ? 'happy' : 'idle',
+            rightWinX + rightWinW / 2,
+            carY + 46 + carH * 0.2,
+            Math.min(24, rightWinW * 0.26)
+          );
+        }
+
+        // Iconic lime-mint Yamanote band
+        g.fillStyle = ctx.palette.mint;
+        g.fillRect(19, carY + carH * 0.58, w - 38, 16);
+        g.strokeStyle = ctx.palette.ink;
+        g.lineWidth = 3;
+        g.strokeRect(19, carY + carH * 0.58, w - 38, 16);
+
+        // Warm lit train interior inside doorway
         g.fillStyle = '#2B3E52';
         g.fillRect(doorX, doorY, doorW, doorH);
+        // Hanging train strap handles inside doorway
+        g.strokeStyle = 'rgba(245,239,224,0.45)';
+        g.lineWidth = 2.5;
+        for (let sx = doorX + 36; sx < doorX + doorW - 24; sx += 44) {
+          g.beginPath();
+          g.moveTo(sx, doorY);
+          g.lineTo(sx, doorY + 24);
+          g.stroke();
+          g.beginPath();
+          g.arc(sx, doorY + 32, 8, 0, Math.PI * 2);
+          g.stroke();
+        }
 
-        // Sprinting commuter diving in with briefcase
+        // Sprinting Kenji diving through the doors with his briefcase!
         const inGreen = holdProgress >= greenStart && holdProgress <= greenEnd;
-        const runnerProgress = clamp(holdProgress / greenStart, 0, 1.2);
-        const rx = w * 0.1 + runnerProgress * (w * 0.4);
+        const runnerProgress = clamp(holdProgress / greenStart, 0, 1.18);
+        const rx = w * 0.11 + runnerProgress * (w * 0.39);
         const ry = doorY + doorH - 36 - Math.abs(Math.sin(ctx.elapsed * 18)) * (holding ? 10 : 0);
 
         g.save();
         g.translate(rx, ry);
         if (holding) g.rotate(0.14);
-        g.fillStyle = ctx.palette.cabYellow;
+        g.fillStyle = '#E34B42';
         g.strokeStyle = ctx.palette.ink;
         g.lineWidth = 3;
-        g.beginPath();
-        g.arc(0, -28, 15, 0, Math.PI * 2);
+        roundRect(g, -14, -10, 28, 36, 7);
         g.fill();
         g.stroke();
-        g.fillStyle = '#2B3B4E';
-        g.fillRect(-13, -12, 26, 36);
-        g.strokeRect(-13, -12, 26, 36);
         // Briefcase
         g.fillStyle = '#8C5B38';
-        g.fillRect(10, 2, 16, 12);
-        g.strokeRect(10, 2, 16, 12);
+        roundRect(g, 11, 4, 16, 13, 3);
+        g.fill();
+        g.stroke();
+        const kenjiExpr = finished ? (passed ? 'hyped' : 'shocked') : inGreen ? 'happy' : 'shocked';
+        ctx.cast.drawHeadToken(g, 'shiba', kenjiExpr, 0, -26, 18);
         g.restore();
 
-        // Sliding doors with warning yellow inner stripe
+        // Sliding steel doors with glass windows & yellow safety stripes
         const leafW = (doorW * (1 - doorGap)) / 2;
-        g.fillStyle = '#9BAAB8';
-        g.fillRect(doorX, doorY, leafW, doorH);
-        g.strokeRect(doorX, doorY, leafW, doorH);
-        g.fillRect(doorX + doorW - leafW, doorY, leafW, doorH);
-        g.strokeRect(doorX + doorW - leafW, doorY, leafW, doorH);
+        for (const lx of [doorX, doorX + doorW - leafW]) {
+          g.fillStyle = '#9BAAB8';
+          g.fillRect(lx, doorY, leafW, doorH);
+          g.strokeRect(lx, doorY, leafW, doorH);
+          if (leafW > 22) {
+            g.fillStyle = '#2B3E52';
+            g.fillRect(lx + 6, doorY + 14, leafW - 12, doorH * 0.44);
+            g.strokeRect(lx + 6, doorY + 14, leafW - 12, doorH * 0.44);
+          }
+        }
         if (leafW > 8) {
           g.fillStyle = ctx.palette.cabYellow;
           g.fillRect(doorX + leafW - 5, doorY, 5, doorH);
@@ -170,7 +216,7 @@ export default {
             : holding
               ? ctx.palette.amber
               : '#3A4A5C';
-        ctx.art.drawCelRect(g, w / 2 - 102, 12, 204, 34, 10, lampColor);
+        ctx.art.drawCelRect(g, w / 2 - 102, 10, 204, 34, 10, lampColor);
         ctx.art.drawCelText(
           g,
           !everHeld
@@ -181,7 +227,7 @@ export default {
                 ? 'CLOSING!'
                 : 'HOLDING...',
           w / 2,
-          29,
+          27,
           16,
           inGreen ? ctx.palette.ink : ctx.palette.cream
         );
@@ -189,7 +235,7 @@ export default {
         // Hold gauge
         const gx = 28;
         const gw = w - 56;
-        const gy = h - 40;
+        const gy = h - 38;
         ctx.art.drawCelRect(g, gx, gy, gw, 24, 8, '#0F1622', false);
         g.fillStyle = 'rgba(77, 208, 162, 0.5)';
         g.fillRect(gx + greenStart * gw, gy + 2, (greenEnd - greenStart) * gw, 20);
