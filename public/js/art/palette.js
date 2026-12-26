@@ -1,0 +1,32 @@
+export const PALETTE = {
+  ink: '#12151C',
+  inkSoft: '#1E2430',
+  night950: '#0F1622',
+  night900: '#141E2E',
+  night850: '#1A273A',
+  night800: '#223347',
+  teal700: '#243D4B',
+  teal600: '#2E4F5E',
+  teal500: '#3E6A7D',
+  cabYellow: '#F0BE42',
+  cabYellowDark: '#D49D24',
+  amber: '#F29F38',
+  meterRed: '#E34B42',
+  mint: '#4DD0A2',
+  mintDark: '#2FA37B',
+  cream: '#F5EFE0',
+  sand: '#DFD3BA',
+  periwinkle: '#8DA7C9',
+  warmShadow: 'rgba(18, 21, 28, 0.24)',
+};
+
+export const SWATCH_LIST = [
+  { name: 'Espresso Ink', hex: PALETTE.ink },
+  { name: 'Midnight Indigo', hex: PALETTE.night950 },
+  { name: 'Alley Teal', hex: PALETTE.teal700 },
+  { name: 'Cab Mustard', hex: PALETTE.cabYellow },
+  { name: 'Sodium Amber', hex: PALETTE.amber },
+  { name: 'Meter Crimson', hex: PALETTE.meterRed },
+  { name: 'Konbini Mint', hex: PALETTE.mint },
+  { name: 'Paper Cream', hex: PALETTE.cream },
+];

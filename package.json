@@ -1,0 +1,19 @@
+{
+  "name": "midnight-fare",
+  "version": "1.0.0",
+  "description": "Midnight Fare — Odd Taxi-inspired 8-player real-time micro-game party game (VS & Co-op) for phones, tablets, and laptops.",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js && node --check server/config.js && node --check server/microgameCatalog.js && node --check server/roomManager.js && node --check server/gameEngine.js && node --check server/botController.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
