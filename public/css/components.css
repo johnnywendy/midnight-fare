@@ -971,3 +971,163 @@
   z-index: 4;
   animation: pop-in 0.2s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
+
+/* Party UI 2.0 Additions */
+.seg-btn.active-red {
+  background: var(--meter-red);
+  color: var(--cream);
+  box-shadow: var(--shadow-comic-sm);
+}
+
+.control-glyph-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--ink);
+  color: var(--cab-yellow);
+  border-radius: var(--radius-pill);
+  padding: 4px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.beat-pips {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  justify-content: center;
+}
+
+.beat-pip {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  background: rgba(245, 239, 224, 0.25);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.beat-pip.lit {
+  background: var(--cab-yellow);
+  transform: scale(1.25);
+  box-shadow: 0 0 10px rgba(240, 190, 66, 0.7);
+}
+
+.fever-ribbon {
+  background: linear-gradient(90deg, var(--cab-yellow), var(--amber), var(--cab-yellow));
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  padding: 5px 16px;
+  border-radius: var(--radius-pill);
+  margin-bottom: 10px;
+}
+
+.early-clear-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  background: var(--mint);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 6px 16px;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 800;
+  box-shadow: var(--shadow-comic);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: pop-in 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.early-clear-pill.lost {
+  background: var(--meter-red);
+  color: var(--cream);
+}
+
+.coop-spark {
+  position: absolute;
+  right: 12px;
+  top: -20px;
+  background: var(--cab-yellow);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  pointer-events: none;
+  animation: float-up 0.9s ease-out forwards;
+}
+
+.reaction-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 18;
+}
+
+.floating-sticker {
+  position: absolute;
+  bottom: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--cream);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 4px 11px 4px 6px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  box-shadow: var(--shadow-comic-sm);
+  animation: sticker-float 2.1s ease-out forwards;
+}
+
+.floating-sticker-ava {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+}
+
+.mini-rider.ghost {
+  opacity: 0.5;
+  filter: grayscale(0.7);
+}
+
+.mastery-stars {
+  font-size: 0.88rem;
+  letter-spacing: 2px;
+  color: var(--cab-yellow);
+}
+
+.mastery-stars .dim {
+  opacity: 0.25;
+}
+
+.career-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(15, 22, 34, 0.7);
+  border: 2px solid rgba(240, 190, 66, 0.35);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--cab-yellow);
+}

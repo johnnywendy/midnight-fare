@@ -7,10 +7,16 @@ import meterMatch from './06-meter-match.js';
 import karaokeBeat from './07-karaoke-beat.js';
 import strayCat from './08-stray-cat.js';
 import lateTrain from './09-late-train.js';
+import noodleSlurp from './11-noodle-slurp.js';
+import coinCatch from './12-coin-catch.js';
+import neonSwitch from './13-neon-switch.js';
+import cabSprint from './14-cab-sprint.js';
+import bentoSlice from './15-bento-slice.js';
 import midnightChase from './10-midnight-chase.js';
+import tokyoTowerBoss from './16-tokyo-tower-boss.js';
 
 /**
- * Plug-and-play client micro-game registry.
+ * Plug-and-play client micro-game registry (16 games: 14 regular + 2 Boss Finales).
  * To add a new micro-game, import it above and append it to MICROGAMES.
  */
 export const MICROGAMES = [
@@ -23,7 +29,13 @@ export const MICROGAMES = [
   karaokeBeat,
   strayCat,
   lateTrain,
+  noodleSlurp,
+  coinCatch,
+  neonSwitch,
+  cabSprint,
+  bentoSlice,
   midnightChase,
+  tokyoTowerBoss,
 ];
 
 const BY_ID = new Map(MICROGAMES.map((g) => [g.id, g]));

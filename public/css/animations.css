@@ -73,3 +73,15 @@
 .anim-cta {
   animation: pulse-glow 2.2s ease-in-out infinite;
 }
+
+@keyframes float-up {
+  0% { opacity: 1; transform: translateY(4px) scale(0.9); }
+  100% { opacity: 0; transform: translateY(-22px) scale(1.06); }
+}
+
+@keyframes sticker-float {
+  0% { opacity: 0; transform: translateY(16px) scale(0.8); }
+  15% { opacity: 1; transform: translateY(0) scale(1.04); }
+  80% { opacity: 1; transform: translateY(-72px) scale(1); }
+  100% { opacity: 0; transform: translateY(-102px) scale(0.94); }
+}

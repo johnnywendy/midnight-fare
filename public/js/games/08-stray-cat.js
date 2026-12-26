@@ -1,4 +1,4 @@
-import { seededRandom, pointInRect } from './baseGame.js';
+import { seededRandom, pointInRect, lerp } from './baseGame.js';
 
 export default {
   id: 'stray-cat',
@@ -6,8 +6,8 @@ export default {
   verb: 'SPOT THE CALICO!',
   hint: 'Tap the tricolor calico cat peeking from the crates',
   controlTag: 'TAP',
-  durationMs: 6200,
-  modes: ['vs', 'coop'],
+  durationMs: 6000,
+  modes: ['vs', 'coop', 'survival'],
   coopStyle: 'quota',
   isBoss: false,
 
@@ -21,19 +21,24 @@ export default {
     for (let i = 0; i < totalCrates; i++) {
       crates.push({
         idx: i,
+        slot: i,
+        fromSlot: i,
         isCalico: i === calicoIdx,
         coat: decoyCoats[i % decoyCoats.length],
         phase: rng() * Math.PI * 2,
-        peekSpeed: 2.2 + ctx.difficulty * 0.7 + rng() * 0.6,
+        peekSpeed: 2.3 + ctx.difficulty * 0.72 + rng() * 0.6,
         wrongFlash: 0,
         rect: { x: 0, y: 0, w: 0, h: 0 },
       });
     }
 
+    // Gear 2-3 twist: crates shuffle slots once cleanly at 1.4s!
+    let swapped = false;
+    let swapAnim = 1;
     let strikes = 0;
     let finished = false;
 
-    function layoutCrates() {
+    function slotRect(slotIdx) {
       const cols = 3;
       const rows = 2;
       const pad = 16;
@@ -43,15 +48,26 @@ export default {
       const gridH = ch * rows + pad * (rows - 1);
       const sx = (ctx.width - gridW) / 2;
       const sy = (ctx.height - gridH) / 2 + 24;
+      const col = slotIdx % cols;
+      const row = Math.floor(slotIdx / cols);
+      return {
+        x: sx + col * (cw + pad),
+        y: sy + row * (ch + pad),
+        w: cw,
+        h: ch,
+      };
+    }
 
-      crates.forEach((c, i) => {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
+    function layoutCrates() {
+      const ease = 1 - Math.pow(1 - swapAnim, 3);
+      crates.forEach((c) => {
+        const a = slotRect(c.fromSlot);
+        const b = slotRect(c.slot);
         c.rect = {
-          x: sx + col * (cw + pad),
-          y: sy + row * (ch + pad),
-          w: cw,
-          h: ch,
+          x: lerp(a.x, b.x, ease),
+          y: lerp(a.y, b.y, ease),
+          w: b.w,
+          h: b.h,
         };
       });
     }
@@ -61,12 +77,12 @@ export default {
         if (finished) return;
         layoutCrates();
         for (const c of crates) {
-          // Generous hit area including cat head peeking above crate
-          if (pointInRect(x, y, c.rect.x - 6, c.rect.y - 42, c.rect.w + 12, c.rect.h + 48)) {
+          if (pointInRect(x, y, c.rect.x - 6, c.rect.y - 44, c.rect.w + 12, c.rect.h + 50)) {
             if (c.isCalico) {
               finished = true;
+              ctx.fx.hitstop(0.05);
               ctx.audio.playWin();
-              ctx.fx.burst(c.rect.x + c.rect.w / 2, c.rect.y, ctx.palette.mint, 20);
+              ctx.fx.burst(c.rect.x + c.rect.w / 2, c.rect.y, ctx.palette.mint, 22);
               ctx.fx.popup('FOUND MIMI!', c.rect.x + c.rect.w / 2, c.rect.y - 26, ctx.palette.mint, 28);
               ctx.complete(true, ctx.timeRemainingRatio());
             } else {
@@ -74,7 +90,7 @@ export default {
               c.wrongFlash = 0.5;
               ctx.audio.playFail();
               ctx.fx.shake(8, 0.2);
-              ctx.fx.popup('NOT CALICO!', c.rect.x + c.rect.w / 2, c.rect.y - 16, ctx.palette.meterRed, 20);
+              ctx.fx.popup('MEOW? NOPE!', c.rect.x + c.rect.w / 2, c.rect.y - 16, ctx.palette.meterRed, 20);
               if (strikes >= 2) {
                 finished = true;
                 ctx.complete(false, 0);
@@ -85,6 +101,21 @@ export default {
         }
       },
       update(dt) {
+        if (ctx.difficulty >= 2 && !swapped && !finished && ctx.elapsed >= 1.35) {
+          swapped = true;
+          swapAnim = 0;
+          const other = crates[(calicoIdx + 2) % totalCrates];
+          const calico = crates[calicoIdx];
+          calico.fromSlot = calico.slot;
+          other.fromSlot = other.slot;
+          const tmp = calico.slot;
+          calico.slot = other.slot;
+          other.slot = tmp;
+          ctx.audio.playSlash();
+        }
+        if (swapAnim < 1) {
+          swapAnim = Math.min(1, swapAnim + dt * 2.8);
+        }
         for (const c of crates) {
           if (c.wrongFlash > 0) c.wrongFlash = Math.max(0, c.wrongFlash - dt);
         }
@@ -94,11 +125,11 @@ export default {
         const w = ctx.width;
         const h = ctx.height;
 
-        // Back-alley brick wall & sodium streetlamp cone
         g.fillStyle = '#141E2B';
         g.fillRect(0, 0, w, h);
+        const flicker = 0.24 + Math.sin(ctx.elapsed * 22) * 0.025;
         const lamp = g.createRadialGradient(w * 0.5, 0, 10, w * 0.5, h * 0.45, Math.max(w, h) * 0.65);
-        lamp.addColorStop(0, 'rgba(242, 184, 75, 0.25)');
+        lamp.addColorStop(0, `rgba(242, 184, 75, ${flicker})`);
         lamp.addColorStop(1, 'rgba(15, 22, 34, 0)');
         g.fillStyle = lamp;
         g.fillRect(0, 0, w, h);
@@ -109,17 +140,14 @@ export default {
           const { x, y, w: cw, h: ch } = c.rect;
           const peek = finished && c.isCalico
             ? 1
-            : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(ctx.elapsed * c.peekSpeed + c.phase));
+            : 0.48 + 0.52 * (0.5 + 0.5 * Math.sin(ctx.elapsed * c.peekSpeed + c.phase));
           const catY = y + 10 - peek * 34;
 
-          // Draw peeking cat head behind crate rim
           drawCatHead(g, x + cw / 2, catY, 24, c.isCalico, c.coat, ctx.palette);
 
-          // Milk crate foreground (cel-shaded teal/sand)
           const crateFill = c.wrongFlash > 0 ? ctx.palette.meterRed : '#294454';
           ctx.art.drawCelRect(g, x, y + 14, cw, ch - 14, 10, crateFill);
 
-          // Crate slats
           g.fillStyle = 'rgba(18, 21, 28, 0.35)';
           g.fillRect(x + 12, y + 28, cw - 24, 10);
           g.fillRect(x + 12, y + 48, cw - 24, 10);
@@ -141,7 +169,6 @@ function drawCatHead(g, cx, cy, r, isCalico, coat, palette) {
   g.strokeStyle = palette.ink;
   g.lineWidth = 2.8;
 
-  // Pointy cat ears
   g.fillStyle = isCalico ? palette.cream : coat;
   g.beginPath();
   g.moveTo(cx - r * 0.8, cy - r * 0.2);
@@ -160,7 +187,6 @@ function drawCatHead(g, cx, cy, r, isCalico, coat, palette) {
   g.fill();
   g.stroke();
 
-  // Head circle
   g.fillStyle = isCalico ? palette.cream : coat;
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
@@ -168,7 +194,6 @@ function drawCatHead(g, cx, cy, r, isCalico, coat, palette) {
   g.stroke();
 
   if (isCalico) {
-    // Distinct orange & espresso calico patches
     g.save();
     g.beginPath();
     g.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
@@ -183,13 +208,11 @@ function drawCatHead(g, cx, cy, r, isCalico, coat, palette) {
     g.fill();
     g.restore();
 
-    // Redraw clean outer outline
     g.beginPath();
     g.arc(cx, cy, r, 0, Math.PI * 2);
     g.stroke();
   }
 
-  // Glowing anime eyes
   g.fillStyle = isCalico ? palette.mint : palette.cabYellow;
   g.beginPath();
   g.arc(cx - 8, cy - 2, 4, 0, Math.PI * 2);

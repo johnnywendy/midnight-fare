@@ -1,4 +1,4 @@
-import { seededRandom, pointInRect } from './baseGame.js';
+import { seededRandom, pointInRect, lerp } from './baseGame.js';
 import { roundRect } from '../art/stageArt.js';
 
 const TOPPINGS = [
@@ -15,7 +15,7 @@ export default {
   hint: 'Tap the order toppings from left to right',
   controlTag: 'TAP',
   durationMs: 6800,
-  modes: ['vs', 'coop'],
+  modes: ['vs', 'coop', 'survival'],
   coopStyle: 'shared-gauge',
   isBoss: false,
 
@@ -27,6 +27,8 @@ export default {
     let bowlsServed = 0;
     let finished = false;
     let bowlToppings = [];
+    let flying = []; // arcing toppings in flight
+    let bowlSquash = 0;
     let buttons = [];
 
     function nextOrder() {
@@ -46,7 +48,7 @@ export default {
       const totalW = bw * count + pad * (count - 1);
       const startX = (ctx.width - totalW) / 2;
       const bh = Math.min(92, ctx.height * 0.22);
-      const y = ctx.height - bh - 16;
+      const y = ctx.height - bh - 14;
       buttons = TOPPINGS.map((t, idx) => ({
         topping: t,
         x: startX + idx * (bw + pad),
@@ -60,10 +62,24 @@ export default {
       if (finished) return;
       const expected = order[step];
       if (t.id === expected.id) {
-        bowlToppings.push(t);
+        const slotIdx = step;
         step += 1;
-        ctx.audio.playTap(1 + step * 0.1);
-        ctx.fx.burst(cx, cy, ctx.palette.cabYellow, 9);
+        bowlSquash = 0.22;
+        ctx.audio.playTap(1 + step * 0.12);
+        ctx.fx.burst(cx, cy, ctx.palette.cabYellow, 8);
+
+        // Launch flying topping arc into the bowl
+        const bx = ctx.width / 2;
+        const by = ctx.height * 0.53;
+        const ang = (slotIdx / Math.max(1, orderLen)) * Math.PI * 2;
+        flying.push({
+          topping: t,
+          sx: cx,
+          sy: cy,
+          tx: bx + Math.cos(ang) * 32,
+          ty: by + 4 + Math.sin(ang) * 14,
+          p: 0,
+        });
 
         if (ctx.mode === 'coop') {
           ctx.reportCoopProgress(1);
@@ -71,14 +87,14 @@ export default {
 
         if (step >= order.length) {
           bowlsServed += 1;
+          ctx.fx.hitstop(0.05);
           ctx.audio.playWin();
-          ctx.fx.burst(ctx.width / 2, ctx.height * 0.52, ctx.palette.mint, 18);
-          ctx.fx.popup('ORDER UP!', ctx.width / 2, ctx.height * 0.42, ctx.palette.mint, 30);
+          ctx.fx.burst(ctx.width / 2, ctx.height * 0.52, ctx.palette.mint, 20);
+          ctx.fx.popup('ORDER UP!!', ctx.width / 2, ctx.height * 0.4, ctx.palette.mint, 30);
           if (ctx.mode !== 'coop') {
             finished = true;
             ctx.complete(true, ctx.timeRemainingRatio());
           } else {
-            // In Co-op, keep serving fresh bowls to help carry the crew!
             nextOrder();
           }
         }
@@ -107,18 +123,27 @@ export default {
           pickTopping(b.topping, b.x + b.w / 2, b.y + b.h / 2);
         }
       },
-      update() {},
+      update(dt) {
+        bowlSquash *= Math.pow(0.001, dt);
+        for (let i = flying.length - 1; i >= 0; i--) {
+          const f = flying[i];
+          f.p += dt * 5.2;
+          if (f.p >= 1) {
+            bowlToppings.push(f.topping);
+            flying.splice(i, 1);
+          }
+        }
+      },
       render(g) {
         computeButtons();
         const w = ctx.width;
         const h = ctx.height;
 
-        // Warm late-night ramen stall interior
         g.fillStyle = '#1A2433';
         g.fillRect(0, 0, w, h);
 
-        // Noren curtain top stripes
-        const norenH = 44;
+        // Noren curtain top
+        const norenH = 40;
         for (let i = 0; i < 6; i++) {
           const nw = w / 6;
           g.fillStyle = i % 2 === 0 ? '#243D4B' : '#2C4959';
@@ -128,7 +153,7 @@ export default {
           g.strokeRect(i * nw + 2, 0, nw - 4, norenH);
         }
 
-        // Warm wooden counter surface
+        // Warm wood counter
         g.fillStyle = '#8C5B38';
         g.fillRect(0, h * 0.56, w, h * 0.44);
         g.fillStyle = '#A66F47';
@@ -140,10 +165,10 @@ export default {
         g.lineTo(w, h * 0.56);
         g.stroke();
 
-        // Paper Order Ticket
-        const ticketW = Math.min(w - 28, order.length * 64 + 34);
+        // Order Ticket
+        const ticketW = Math.min(w - 24, order.length * 64 + 34);
         const ticketX = (w - ticketW) / 2;
-        const ticketY = 54;
+        const ticketY = 50;
         ctx.art.drawCelRect(g, ticketX, ticketY, ticketW, 68, 12, ctx.palette.cream);
 
         for (let i = 0; i < order.length; i++) {
@@ -154,6 +179,7 @@ export default {
           const active = i === step;
 
           if (active) {
+            const bob = Math.sin(ctx.elapsed * 12) * 3;
             g.fillStyle = ctx.palette.cabYellow;
             g.strokeStyle = ctx.palette.ink;
             g.lineWidth = 2.5;
@@ -161,12 +187,13 @@ export default {
             g.arc(ix, iy, 24, 0, Math.PI * 2);
             g.fill();
             g.stroke();
+            ctx.art.drawCelText(g, '▼', ix, ticketY - 8 + bob, 14, ctx.palette.cabYellow);
           }
 
           drawToppingIcon(g, item, ix, iy, 16, ctx.palette.ink);
 
           if (done) {
-            g.fillStyle = 'rgba(77, 208, 162, 0.85)';
+            g.fillStyle = 'rgba(77, 208, 162, 0.88)';
             g.beginPath();
             g.arc(ix, iy, 17, 0, Math.PI * 2);
             g.fill();
@@ -174,24 +201,28 @@ export default {
           }
         }
 
-        // Steaming Ramen Bowl in center
+        // Steaming Ramen Bowl with squash-and-stretch impact
         const bx = w / 2;
         const by = h * 0.53;
         const br = Math.min(82, w * 0.22);
 
-        // Steam squiggles
-        g.strokeStyle = 'rgba(245, 239, 224, 0.38)';
+        g.save();
+        g.translate(bx, by + 6);
+        g.scale(1 + bowlSquash * 0.35, 1 - bowlSquash * 0.25);
+        g.translate(-bx, -(by + 6));
+
+        // Steam
+        g.strokeStyle = 'rgba(245, 239, 224, 0.4)';
         g.lineWidth = 3;
         for (let s = -1; s <= 1; s++) {
           const sx = bx + s * 28;
-          const wave = Math.sin(ctx.elapsed * 5 + s) * 6;
+          const wave = Math.sin(ctx.elapsed * 5.5 + s) * 6;
           g.beginPath();
           g.moveTo(sx, by - br * 0.55);
-          g.quadraticCurveTo(sx + wave, by - br * 0.9, sx - wave, by - br * 1.15);
+          g.quadraticCurveTo(sx + wave, by - br * 0.9, sx - wave, by - br * 1.18);
           g.stroke();
         }
 
-        // Bowl body
         g.fillStyle = '#E34B42';
         g.strokeStyle = ctx.palette.ink;
         g.lineWidth = 3.5;
@@ -201,14 +232,12 @@ export default {
         g.fill();
         g.stroke();
 
-        // Broth top ellipse
         g.fillStyle = '#D9933B';
         g.beginPath();
         g.ellipse(bx, by + 6, br, br * 0.42, 0, 0, Math.PI * 2);
         g.fill();
         g.stroke();
 
-        // Placed toppings inside bowl
         bowlToppings.forEach((t, idx) => {
           const ang = (idx / Math.max(1, orderLen)) * Math.PI * 2;
           drawToppingIcon(
@@ -220,17 +249,25 @@ export default {
             ctx.palette.ink
           );
         });
+        g.restore();
+
+        // Render flying toppings in parabolic arc
+        for (const f of flying) {
+          const x = lerp(f.sx, f.tx, f.p);
+          const y = lerp(f.sy, f.ty, f.p) - Math.sin(f.p * Math.PI) * 85;
+          drawToppingIcon(g, f.topping, x, y, 20, ctx.palette.ink);
+        }
 
         if (ctx.mode === 'coop' && bowlsServed > 0) {
-          ctx.art.drawCelText(g, `${bowlsServed} SERVED`, bx, by + br + 12, 16, ctx.palette.cabYellow);
+          ctx.art.drawCelText(g, `${bowlsServed} BOWLS SERVED`, bx, by + br + 12, 16, ctx.palette.cabYellow);
         }
 
         // Chunky Topping Buttons
         for (let i = 0; i < buttons.length; i++) {
           const b = buttons[i];
           ctx.art.drawCelRect(g, b.x, b.y, b.w, b.h, 14, ctx.palette.night850);
-          drawToppingIcon(g, b.topping, b.x + b.w / 2, b.y + b.h * 0.4, 21, ctx.palette.ink);
-          ctx.art.drawCelText(g, b.topping.label, b.x + b.w / 2, b.y + b.h - 17, 14, ctx.palette.cream);
+          drawToppingIcon(g, b.topping, b.x + b.w / 2, b.y + b.h * 0.4, 22, ctx.palette.ink);
+          ctx.art.drawCelText(g, b.topping.label, b.x + b.w / 2, b.y + b.h - 16, 14, ctx.palette.cream);
         }
       },
       onTimeout() {

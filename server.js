@@ -106,7 +106,7 @@ wss.on('connection', (ws) => {
       ws.playerId = player.id;
 
       // Optional solo/quick-fill bots if requested
-      if (msg.initialMode === 'coop' || msg.initialMode === 'vs') {
+      if (['coop', 'vs', 'survival'].includes(msg.initialMode)) {
         room.settings.mode = msg.initialMode;
       }
       if (Number(msg.fillBots) > 0) {
@@ -205,10 +205,12 @@ wss.on('connection', (ws) => {
       case 'emote': {
         const sender = room.players.find((p) => p.id === ws.playerId);
         if (sender && typeof msg.text === 'string') {
-          const text = msg.text.slice(0, 24);
+          const text = msg.text.slice(0, 26);
           gameEngine.broadcast(room, {
             type: 'player_emote',
             playerId: sender.id,
+            playerName: sender.name,
+            avatar: sender.avatar,
             text,
           });
         }

@@ -278,6 +278,132 @@ export const STAGE_ART = {
     }
     g.restore();
   },
+
+  drawCabInteriorTransit(g, w, h, t = 0, { speed = 1, mood = 'normal', gear = 1 } = {}) {
+    // Windshield outer night highway view rushing toward camera
+    const sky = g.createLinearGradient(0, 0, 0, h * 0.68);
+    sky.addColorStop(0, mood === 'boss' ? '#240F17' : '#0C1420');
+    sky.addColorStop(1, mood === 'pass' ? '#1A3A3A' : mood === 'fail' ? '#361A20' : '#1E3348');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+
+    // Vanishing point Tokyo expressway perspective
+    const vx = w * 0.5;
+    const vy = h * 0.52;
+    g.fillStyle = '#151D29';
+    g.beginPath();
+    g.moveTo(0, h * 0.8);
+    g.lineTo(vx - 36, vy);
+    g.lineTo(vx + 36, vy);
+    g.lineTo(w, h * 0.8);
+    g.closePath();
+    g.fill();
+
+    // Glowing receding streetlights & neon highway pillars
+    const pillarSpeed = 1.6 * speed;
+    for (let i = 0; i < 6; i++) {
+      const z = ((t * pillarSpeed + i / 6) % 1);
+      const scale = Math.pow(z, 2.1);
+      const lx = vx - 36 - scale * (w * 0.56);
+      const rx = vx + 36 + scale * (w * 0.56);
+      const py = vy + scale * (h * 0.32);
+      const lampR = 2 + scale * 13;
+      const color = mood === 'boss' ? PALETTE.meterRed : i % 2 === 0 ? PALETTE.amber : PALETTE.mint;
+
+      g.fillStyle = color;
+      g.globalAlpha = Math.min(0.85, scale * 1.2);
+      g.beginPath();
+      g.arc(lx, py - scale * 120, lampR, 0, Math.PI * 2);
+      g.arc(rx, py - scale * 120, lampR, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+    }
+
+    // Center road dashes rushing toward driver
+    g.fillStyle = PALETTE.cabYellow;
+    for (let i = 0; i < 6; i++) {
+      const z = ((t * pillarSpeed * 1.4 + i / 6) % 1);
+      const s = Math.pow(z, 2.2);
+      const dw = 3 + s * 14;
+      const dh = 4 + s * 28;
+      g.fillRect(vx - dw / 2, vy + s * (h * 0.34), dw, dh);
+    }
+
+    if (mood === 'speedup' || mood === 'boss' || gear >= 3) {
+      STAGE_ART.drawSpeedlines(g, w, h, mood === 'boss' ? 0.25 : 0.16, mood === 'boss' ? PALETTE.meterRed : PALETTE.cabYellow);
+    }
+
+    // Cab windshield frame pillars (left & right A-pillars)
+    g.fillStyle = '#141B24';
+    g.strokeStyle = PALETTE.ink;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(w * 0.08, 0);
+    g.lineTo(w * 0.03, h * 0.76);
+    g.lineTo(0, h * 0.76);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    g.beginPath();
+    g.moveTo(w, 0);
+    g.lineTo(w * 0.92, 0);
+    g.lineTo(w * 0.97, h * 0.76);
+    g.lineTo(w, h * 0.76);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Rearview mirror + swaying lucky charm
+    const mirrorW = Math.min(130, w * 0.28);
+    STAGE_ART.drawCelRect(g, vx - mirrorW / 2, 10, mirrorW, 28, 8, '#1B2533', false);
+    const sway = Math.sin(t * 4.5 * speed) * 0.26;
+    g.save();
+    g.translate(vx, 38);
+    g.rotate(sway);
+    g.strokeStyle = PALETTE.cream;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, 26);
+    g.stroke();
+    // Tiny origami taxi charm
+    g.fillStyle = PALETTE.cabYellow;
+    g.strokeStyle = PALETTE.ink;
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(0, 22);
+    g.lineTo(10, 32);
+    g.lineTo(0, 42);
+    g.lineTo(-10, 32);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.restore();
+
+    // Curved Odd Taxi dashboard silhouette at bottom
+    const dashY = h * 0.76 + Math.sin(t * 14 * speed) * 1.5;
+    g.fillStyle = '#18212E';
+    g.strokeStyle = PALETTE.ink;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(-10, h + 10);
+    g.lineTo(-10, dashY + 12);
+    g.quadraticCurveTo(vx, dashY - 14, w + 10, dashY + 12);
+    g.lineTo(w + 10, h + 10);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Glowing crimson taxi meter pod on dashboard
+    STAGE_ART.drawCelRect(g, vx - 56, dashY + 8, 112, 34, 8, '#0A0D12', false);
+    g.fillStyle = mood === 'pass' ? PALETTE.mint : PALETTE.meterRed;
+    g.font = `800 15px 'JetBrains Mono', monospace`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(`GEAR ${gear}`, vx, dashY + 26);
+  },
 };
 
 function drawWheel(g, x, y, r, angle) {

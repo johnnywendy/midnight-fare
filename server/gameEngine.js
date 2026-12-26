@@ -27,6 +27,14 @@ const QUIPS = {
     'Lost a cab heart! Tighten up, crew.',
     'Dispatcher is NOT gonna like this.',
   ],
+  coopHeal: [
+    'Pit stop tune-up! +1 Cab Heart restored!',
+  ],
+  survivalElim: [
+    'Someone just got dropped at the curb!',
+    'Down a passenger — seats are clearing out!',
+    'Only the sharpest night-owls stay in this cab.',
+  ],
   speedUp: [
     'Shifting gears! Expressway ahead!',
     'Hold your hats — meter is going double-time!',
@@ -42,9 +50,8 @@ function pick(list) {
 }
 
 export class GameEngine {
-  constructor(roomManager, sendFn) {
+  constructor(roomManager) {
     this.rooms = roomManager;
-    this.send = sendFn;
     this.bots = new BotController();
   }
 
@@ -55,7 +62,7 @@ export class GameEngine {
         try {
           p.ws.send(payload);
         } catch {
-          // Ignore broken socket; close handler will clean up
+          // Ignore broken socket
         }
       }
     }
@@ -92,6 +99,9 @@ export class GameEngine {
       p.losses = 0;
       p.totalSpeedBonus = 0;
       p.coopContribution = 0;
+      p.hearts = CONFIG.SURVIVAL_HEARTS;
+      p.eliminated = false;
+      p.eliminatedRound = null;
       p.roundStatus = 'idle';
       p.lastDelta = 0;
       p.expression = 'idle';
@@ -105,7 +115,6 @@ export class GameEngine {
       crewClears: 0,
       lastGear: 1,
       currentRound: null,
-      finishedEarly: false,
     };
 
     room.lastActivityAt = Date.now();
@@ -123,6 +132,8 @@ export class GameEngine {
       p.roundStatus = 'idle';
       p.expression = 'idle';
       p.lastDelta = 0;
+      p.eliminated = false;
+      p.hearts = CONFIG.SURVIVAL_HEARTS;
     }
     this.broadcastRoomState(room);
     return true;
@@ -137,6 +148,31 @@ export class GameEngine {
     return t;
   }
 
+  _rollFeverEvent(match, roundIndex, isBoss) {
+    if (isBoss || roundIndex < 2) return null;
+    // Co-op pit-stop comeback heal when low on hearts
+    if (match.mode === 'coop' && match.hearts <= 2 && Math.random() < 0.45) {
+      return {
+        id: 'HEART_STOP',
+        label: 'PIT STOP HEAL',
+        detail: 'Clear to restore +1 ❤️!',
+      };
+    }
+    if (Math.random() > 0.28) return null;
+    if (Math.random() < 0.55) {
+      return {
+        id: 'DOUBLE_FARE',
+        label: 'GOLDEN HOUR 2×',
+        detail: 'Double ¥ Fare this stop!',
+      };
+    }
+    return {
+      id: 'TURBO_SHIFT',
+      label: 'TURBO SHIFT!',
+      detail: 'Faster clock • +¥300 bonus!',
+    };
+  }
+
   _startNextRound(room) {
     const match = room.match;
     if (!match) return;
@@ -144,9 +180,20 @@ export class GameEngine {
     this.rooms.clearRoomTimers(room);
     this.bots.clearRoom(room.code);
 
+    // Check Survival termination before starting next round
+    if (match.mode === 'survival') {
+      const alive = room.players.filter((p) => !p.eliminated);
+      if (
+        (room.players.length > 1 && alive.length <= 1) ||
+        alive.length === 0
+      ) {
+        this._finishMatch(room);
+        return;
+      }
+    }
+
     match.roundIndex += 1;
 
-    // Check match completion conditions
     if (
       match.roundIndex >= match.deck.length ||
       (match.mode === 'coop' && match.hearts <= 0)
@@ -161,11 +208,16 @@ export class GameEngine {
       match.roundIndex > 0 && !game.isBoss && gearInfo.gear > match.lastGear;
     match.lastGear = gearInfo.gear;
 
+    const fever = this._rollFeverEvent(match, match.roundIndex, game.isBoss);
+    const turboBoost = fever?.id === 'TURBO_SHIFT' ? 1.15 : 1.0;
+
     const scaledDurationMs = Math.max(
-      3600,
-      Math.round(game.durationMs / gearInfo.speedMultiplier)
+      3400,
+      Math.round(game.durationMs / (gearInfo.speedMultiplier * turboBoost))
     );
-    const activeCount = Math.max(1, room.players.length);
+
+    const activePlayers = room.players.filter((p) => !p.eliminated);
+    const activeCount = Math.max(1, activePlayers.length);
 
     const coopGoal =
       match.mode === 'coop' && game.coopStyle === 'shared-gauge'
@@ -184,14 +236,14 @@ export class GameEngine {
     const seed = Math.floor(Math.random() * 1_000_000_000);
 
     for (const p of room.players) {
-      p.roundStatus = 'playing';
+      p.roundStatus = p.eliminated ? 'ghost' : 'playing';
       p.lastDelta = 0;
-      p.expression = 'idle';
+      p.expression = p.eliminated ? 'shocked' : 'idle';
     }
 
     const briefingMs = game.isBoss
       ? CONFIG.TIMINGS.BOSS_BRIEFING_MS
-      : gearChanged
+      : gearChanged || fever
         ? CONFIG.TIMINGS.SPEEDUP_BRIEFING_MS
         : CONFIG.TIMINGS.BRIEFING_MS;
 
@@ -202,9 +254,10 @@ export class GameEngine {
       game,
       seed,
       district,
+      fever,
       gear: gearInfo.gear,
       gearLabel: gearInfo.label,
-      speedMultiplier: gearInfo.speedMultiplier,
+      speedMultiplier: gearInfo.speedMultiplier * turboBoost,
       difficulty: gearInfo.difficulty,
       gearChanged,
       durationMs: scaledDurationMs,
@@ -214,7 +267,7 @@ export class GameEngine {
       coopProgress: 0,
       coopGoal,
       coopQuota,
-      results: new Map(), // playerId -> { success, speedRatio, atMs }
+      results: new Map(),
       resolved: false,
     };
 
@@ -229,9 +282,10 @@ export class GameEngine {
         game,
         seed,
         district,
+        fever,
         gear: gearInfo.gear,
         gearLabel: gearInfo.label,
-        speedMultiplier: gearInfo.speedMultiplier,
+        speedMultiplier: gearInfo.speedMultiplier * turboBoost,
         difficulty: gearInfo.difficulty,
         gearChanged,
         durationMs: scaledDurationMs,
@@ -285,7 +339,7 @@ export class GameEngine {
     if (room.match.mode !== 'coop' || round.coopStyle !== 'shared-gauge') return;
 
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) return;
+    if (!player || player.eliminated) return;
 
     const delta = Math.max(0, Math.min(35, Number(rawDelta) || 0));
     if (delta <= 0) return;
@@ -296,12 +350,13 @@ export class GameEngine {
     this.broadcast(room, {
       type: 'coop_update',
       playerId,
+      playerName: player.name,
+      avatar: player.avatar,
       delta,
       coopProgress: round.coopProgress,
       coopGoal: round.coopGoal,
     });
 
-    // If crew filled the shared bar early, celebrate & resolve shortly!
     if (round.coopProgress >= round.coopGoal && !round.coopCompletedEarly) {
       round.coopCompletedEarly = true;
       for (const p of room.players) {
@@ -318,7 +373,7 @@ export class GameEngine {
         coopProgress: round.coopProgress,
         coopGoal: round.coopGoal,
       });
-      this._schedule(room, () => this._resolveRound(room), 650);
+      this._schedule(room, () => this._resolveRound(room), 600);
     }
   }
 
@@ -327,7 +382,7 @@ export class GameEngine {
     if (!round || round.resolved || room.phase !== 'PLAYING') return;
 
     const player = room.players.find((p) => p.id === playerId);
-    if (!player) return;
+    if (!player || player.eliminated) return;
     if (round.results.has(playerId)) return;
 
     const isWin = Boolean(success);
@@ -344,15 +399,18 @@ export class GameEngine {
     this.broadcast(room, {
       type: 'player_round_status',
       playerId,
+      playerName: player.name,
+      avatar: player.avatar,
       status: player.roundStatus,
       expression: player.expression,
     });
 
-    // In VS or Quota Co-op, if every active player has reported, wrap up promptly
-    const activePlayers = room.players.filter((p) => p.isBot || p.connected);
+    const activePlayers = room.players.filter(
+      (p) => !p.eliminated && (p.isBot || p.connected)
+    );
     const allReported = activePlayers.every((p) => round.results.has(p.id));
     if (allReported && round.coopStyle !== 'shared-gauge') {
-      this._schedule(room, () => this._resolveRound(room), 550);
+      this._schedule(room, () => this._resolveRound(room), 480);
     }
   }
 
@@ -366,9 +424,14 @@ export class GameEngine {
     this.bots.clearRoom(room.code);
     room.phase = 'INTERMISSION';
 
-    const mult = round.game.isBoss ? CONFIG.SCORING.BOSS_MULTIPLIER : 1;
+    let mult = round.game.isBoss ? CONFIG.SCORING.BOSS_MULTIPLIER : 1;
+    if (round.fever?.id === 'DOUBLE_FARE') mult *= 2;
+    const turboBonus = round.fever?.id === 'TURBO_SHIFT' ? 300 : 0;
+
     let crewPassed = false;
     let passedCount = 0;
+    let healedHeart = false;
+    let newlyEliminated = [];
 
     if (match.mode === 'coop') {
       if (round.coopStyle === 'shared-gauge') {
@@ -376,14 +439,17 @@ export class GameEngine {
         passedCount = crewPassed ? room.players.length : 0;
       } else {
         for (const p of room.players) {
-          const res = round.results.get(p.id);
-          if (res?.success) passedCount += 1;
+          if (round.results.get(p.id)?.success) passedCount += 1;
         }
         crewPassed = passedCount >= round.coopQuota;
       }
 
       if (crewPassed) {
         match.crewClears += 1;
+        if (round.fever?.id === 'HEART_STOP' && match.hearts < CONFIG.COOP_MAX_HEARTS) {
+          match.hearts += 1;
+          healedHeart = true;
+        }
       } else {
         match.hearts = Math.max(0, match.hearts - 1);
       }
@@ -403,7 +469,7 @@ export class GameEngine {
 
         const gained = crewPassed
           ? Math.round(
-              (CONFIG.SCORING.BASE_CLEAR_FARE + (personalWin ? 150 : 0)) * mult
+              (CONFIG.SCORING.BASE_CLEAR_FARE + (personalWin ? 150 : 0) + turboBonus) * mult
             )
           : 0;
         p.score += gained;
@@ -412,8 +478,13 @@ export class GameEngine {
         p.expression = crewPassed ? 'happy' : 'shocked';
       }
     } else {
-      // VS Mode (Fare Frenzy)
+      // VS Mode & Survival Mode
       for (const p of room.players) {
+        if (p.eliminated) {
+          p.roundStatus = 'ghost';
+          p.lastDelta = 0;
+          continue;
+        }
         const res = round.results.get(p.id);
         if (res?.success) {
           passedCount += 1;
@@ -425,7 +496,8 @@ export class GameEngine {
             CONFIG.SCORING.MAX_STREAK_BONUS,
             Math.max(0, p.streak - 1) * CONFIG.SCORING.STREAK_BONUS_PER
           );
-          const gained = (CONFIG.SCORING.BASE_CLEAR_FARE + speedTip + streakBonus) * mult;
+          const gained =
+            (CONFIG.SCORING.BASE_CLEAR_FARE + speedTip + streakBonus + turboBonus) * mult;
           p.score += gained;
           p.totalSpeedBonus += speedTip;
           p.lastDelta = gained;
@@ -437,25 +509,39 @@ export class GameEngine {
           p.lastDelta = 0;
           p.roundStatus = 'lost';
           p.expression = 'shocked';
+          if (match.mode === 'survival') {
+            p.hearts = Math.max(0, p.hearts - 1);
+            if (p.hearts === 0) {
+              p.eliminated = true;
+              p.eliminatedRound = round.index;
+              newlyEliminated.push(p.name);
+            }
+          }
         }
       }
     }
 
-    // Pick a speaker character for the anime intermission dialogue bubble
     const speakerPool =
       room.players.filter((p) => p.roundStatus === 'won').length > 0
         ? room.players.filter((p) => p.roundStatus === 'won')
         : room.players;
     const speaker = pick(speakerPool);
 
-    const quip =
-      match.mode === 'coop'
-        ? crewPassed
+    let quip;
+    if (match.mode === 'coop') {
+      quip = healedHeart
+        ? pick(QUIPS.coopHeal)
+        : crewPassed
           ? pick(QUIPS.coopPass)
-          : pick(QUIPS.coopFail)
-        : passedCount >= Math.ceil(room.players.length / 2)
+          : pick(QUIPS.coopFail);
+    } else if (match.mode === 'survival' && newlyEliminated.length > 0) {
+      quip = pick(QUIPS.survivalElim);
+    } else {
+      quip =
+        passedCount >= Math.ceil(room.players.length / 2)
           ? pick(QUIPS.vsGood)
           : pick(QUIPS.vsChaos);
+    }
 
     this.broadcast(room, {
       type: 'round_intermission',
@@ -466,17 +552,25 @@ export class GameEngine {
         totalRounds: match.deck.length,
         gameTitle: round.game.title,
         isBoss: round.game.isBoss,
+        fever: round.fever,
+        healedHeart,
+        newlyEliminated,
         mode: match.mode,
         crewPassed,
         passedCount,
-        totalPlayers: room.players.length,
+        totalPlayers: room.players.filter((p) => !p.eliminated || newlyEliminated.includes(p.name)).length,
         coopProgress: round.coopProgress,
         coopGoal: round.coopGoal,
         coopQuota: round.coopQuota,
         hearts: match.hearts,
         maxHearts: CONFIG.COOP_MAX_HEARTS,
         speaker: speaker
-          ? { id: speaker.id, name: speaker.name, avatar: speaker.avatar, expression: speaker.expression }
+          ? {
+              id: speaker.id,
+              name: speaker.name,
+              avatar: speaker.avatar,
+              expression: speaker.expression,
+            }
           : null,
         quip,
       },
@@ -499,17 +593,28 @@ export class GameEngine {
     room.phase = 'PODIUM';
 
     const ranked = [...room.players].sort((a, b) => {
+      if (match.mode === 'survival') {
+        if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
+        if (a.eliminated && b.eliminated && b.eliminatedRound !== a.eliminatedRound) {
+          return (b.eliminatedRound ?? -1) - (a.eliminatedRound ?? -1);
+        }
+        if (b.hearts !== a.hearts) return b.hearts - a.hearts;
+      }
       if (b.score !== a.score) return b.score - a.score;
       if (b.wins !== a.wins) return b.wins - a.wins;
       return b.bestStreak - a.bestStreak;
     });
 
-    // Assign fun Odd-Taxi style superlative awards
     const awards = [];
     if (ranked.length > 0) {
       const mvp = ranked[0];
       awards.push({
-        title: match.mode === 'coop' ? 'Shift Captain' : 'Midnight High Roller',
+        title:
+          match.mode === 'coop'
+            ? 'Shift Captain'
+            : match.mode === 'survival'
+              ? 'Last Cab Standing'
+              : 'Midnight High Roller',
         playerId: mvp.id,
         playerName: mvp.name,
         avatar: mvp.avatar,
@@ -600,6 +705,8 @@ export class GameEngine {
           score: p.score,
           wins: p.wins,
           losses: p.losses,
+          hearts: p.hearts,
+          eliminated: p.eliminated,
           bestStreak: p.bestStreak,
           expression: p.expression,
         })),

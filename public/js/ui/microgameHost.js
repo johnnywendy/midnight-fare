@@ -4,9 +4,9 @@ import { StageFX } from '../art/fx.js';
 import { soundEngine } from '../audio/soundEngine.js';
 
 /**
- * Standardized runtime harness for any Midnight Fare micro-game module.
- * Handles HiDPI resizing, normalized touch/mouse/keyboard inputs, timer fuse bar,
- * StageFX rendering, and reporting results back to multiplayer or practice mode.
+ * Standardized runtime harness for Midnight Fare micro-games + animated Odd Taxi transit scenes.
+ * Handles HiDPI resizing, normalized touch/mouse/keyboard inputs, touch ripples,
+ * hitstop freeze-frames, timer fuse bar, and live results.
  */
 export class MicrogameHost {
   constructor({ canvas, timerFillEl }) {
@@ -16,12 +16,36 @@ export class MicrogameHost {
     this.rafId = null;
     this.instance = null;
     this.active = false;
+    this.transitActive = false;
     this.fx = new StageFX();
     this.width = 640;
     this.height = 420;
     this.dpr = 1;
     this.isPointerDown = false;
     this._boundCleanup = [];
+  }
+
+  startTransitScene(opts = {}) {
+    this.unmount();
+    this._resize();
+    this.transitActive = true;
+    const t0 = performance.now();
+
+    const onResize = () => this._resize();
+    window.addEventListener('resize', onResize);
+    this._boundCleanup = [() => window.removeEventListener('resize', onResize)];
+
+    const loop = (now) => {
+      if (!this.transitActive) return;
+      const t = (now - t0) / 1000;
+      const g = this.g;
+      g.save();
+      g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      STAGE_ART.drawCabInteriorTransit(g, this.width, this.height, t, opts);
+      g.restore();
+      this.rafId = requestAnimationFrame(loop);
+    };
+    this.rafId = requestAnimationFrame(loop);
   }
 
   mount(gameModule, options) {
@@ -46,6 +70,7 @@ export class MicrogameHost {
     let completed = false;
     let timeoutFired = false;
 
+    const host = this;
     const ctx = {
       canvas: this.canvas,
       get width() {
@@ -75,11 +100,15 @@ export class MicrogameHost {
       complete(success, speedRatio = 0) {
         if (completed) return;
         completed = true;
+        if (success) {
+          host.fx.celebrate(host.width, host.height);
+        } else {
+          host.fx.flash(PALETTE.meterRed, 0.24);
+        }
         onComplete?.({ success: Boolean(success), speedRatio });
       },
     };
 
-    const host = this;
     this.instance = gameModule.mount(ctx);
 
     const getCoords = (ev) => {
@@ -100,6 +129,7 @@ export class MicrogameHost {
         // Ignore capture failures
       }
       const { x, y } = getCoords(ev);
+      this.fx.ripple(x, y, PALETTE.cabYellow);
       this.instance?.onPointerDown?.(x, y);
     };
 
@@ -151,7 +181,7 @@ export class MicrogameHost {
 
     const loop = (now) => {
       if (!this.active) return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastAt) / 1000));
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - lastAt) / 1000));
       lastAt = now;
       elapsed = (now - startedAt) / 1000;
 
@@ -166,8 +196,11 @@ export class MicrogameHost {
         this.instance?.onTimeout?.();
       }
 
-      this.instance?.update?.(dt);
-      this.fx.update(dt);
+      const frozen = this.fx.consumeHitstop(rawDt);
+      if (!frozen) {
+        this.instance?.update?.(rawDt);
+      }
+      this.fx.update(rawDt);
 
       const g = this.g;
       g.save();
@@ -194,6 +227,7 @@ export class MicrogameHost {
 
   unmount() {
     this.active = false;
+    this.transitActive = false;
     this.isPointerDown = false;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);

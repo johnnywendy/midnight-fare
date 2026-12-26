@@ -47,7 +47,7 @@ export class RoomManager {
       hostId: player.id,
       players: [player],
       settings: {
-        mode: 'vs', // 'vs' | 'coop'
+        mode: 'vs', // 'vs' | 'coop' | 'survival'
         length: 'standard', // 'quick' | 'standard' | 'marathon'
       },
       match: null,
@@ -71,7 +71,6 @@ export class RoomManager {
 
     room.lastActivityAt = Date.now();
 
-    // Check seamless reconnect first
     if (reconnectToken) {
       const existing = room.players.find(
         (p) => !p.isBot && p.token === reconnectToken
@@ -91,7 +90,6 @@ export class RoomManager {
       return { error: 'This cab is already mid-shift! Wait for the next ride.' };
     }
 
-    // If full of bots, evict one bot to make space for a human player
     if (room.players.length >= CONFIG.MAX_PLAYERS) {
       const botIndex = room.players.findIndex((p) => p.isBot);
       if (botIndex !== -1) {
@@ -102,7 +100,7 @@ export class RoomManager {
     }
 
     const usedAvatars = new Set(room.players.map((p) => p.avatar));
-    let chosenAvatar =
+    const chosenAvatar =
       avatarId && CONFIG.CHARACTER_IDS.includes(avatarId) && !usedAvatars.has(avatarId)
         ? avatarId
         : CONFIG.CHARACTER_IDS.find((id) => !usedAvatars.has(id)) || CONFIG.CHARACTER_IDS[0];
@@ -131,7 +129,6 @@ export class RoomManager {
       isBot,
       connected: true,
       disconnectTimer: null,
-      // Match stats
       score: 0,
       streak: 0,
       bestStreak: 0,
@@ -139,9 +136,12 @@ export class RoomManager {
       losses: 0,
       totalSpeedBonus: 0,
       coopContribution: 0,
-      roundStatus: 'idle', // 'idle' | 'playing' | 'won' | 'lost'
+      hearts: CONFIG.SURVIVAL_HEARTS,
+      eliminated: false,
+      eliminatedRound: null,
+      roundStatus: 'idle',
       lastDelta: 0,
-      expression: 'idle', // 'idle' | 'happy' | 'shocked' | 'cool'
+      expression: 'idle',
     };
   }
 
@@ -159,7 +159,6 @@ export class RoomManager {
       if (!takenByOther) {
         player.avatar = avatar;
       } else if (takenByOther.isBot) {
-        // Swap avatars with bot so humans always get their favorite character
         takenByOther.avatar = player.avatar;
         player.avatar = avatar;
       }
@@ -169,8 +168,10 @@ export class RoomManager {
   }
 
   updateSettings(room, playerId, settings) {
-    if (room.hostId !== playerId || room.phase !== 'LOBBY') return false;
-    if (settings.mode === 'vs' || settings.mode === 'coop') {
+    if (room.hostId !== playerId || (room.phase !== 'LOBBY' && room.phase !== 'PODIUM')) {
+      return false;
+    }
+    if (['vs', 'coop', 'survival'].includes(settings.mode)) {
       room.settings.mode = settings.mode;
     }
     if (settings.length && CONFIG.GAME_LENGTHS[settings.length]) {
@@ -225,18 +226,11 @@ export class RoomManager {
     player.connected = false;
     player.ws = null;
 
-    if (room.phase === 'LOBBY') {
-      // Quick grace in lobby (12s) so accidental refreshes keep seat
-      player.disconnectTimer = setTimeout(() => {
-        this.removePlayer(room, playerId);
-        onPermanentLeave?.(room);
-      }, 12_000);
-    } else {
-      player.disconnectTimer = setTimeout(() => {
-        this.removePlayer(room, playerId);
-        onPermanentLeave?.(room);
-      }, CONFIG.RECONNECT_GRACE_MS);
-    }
+    const grace = room.phase === 'LOBBY' ? 12_000 : CONFIG.RECONNECT_GRACE_MS;
+    player.disconnectTimer = setTimeout(() => {
+      this.removePlayer(room, playerId);
+      onPermanentLeave?.(room);
+    }, grace);
   }
 
   removePlayer(room, playerId) {
@@ -296,6 +290,8 @@ export class RoomManager {
         streak: p.streak,
         wins: p.wins,
         losses: p.losses,
+        hearts: p.hearts,
+        eliminated: p.eliminated,
         roundStatus: p.roundStatus,
         lastDelta: p.lastDelta,
         expression: p.expression,
@@ -308,8 +304,12 @@ export class RoomManager {
             gear: room.match.currentRound?.gear || 1,
             gearLabel: room.match.currentRound?.gearLabel || 'GEAR 1',
             district: room.match.currentRound?.district || CONFIG.DISTRICTS[0],
+            fever: room.match.currentRound?.fever || null,
             hearts: room.match.hearts,
-            maxHearts: CONFIG.COOP_MAX_HEARTS,
+            maxHearts:
+              room.match.mode === 'survival'
+                ? CONFIG.SURVIVAL_HEARTS
+                : CONFIG.COOP_MAX_HEARTS,
             crewClears: room.match.crewClears,
             coopProgress: room.match.currentRound?.coopProgress || 0,
             coopGoal: room.match.currentRound?.coopGoal || 0,
