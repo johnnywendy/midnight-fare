@@ -12,12 +12,15 @@ import coinCatch from './12-coin-catch.js';
 import neonSwitch from './13-neon-switch.js';
 import cabSprint from './14-cab-sprint.js';
 import bentoSlice from './15-bento-slice.js';
+import crosswalkPhoto from './17-crosswalk-photo.js';
+import ticketGate from './18-ticket-gate.js';
+import capsuleGacha from './19-capsule-gacha.js';
+import taiyakiFlip from './20-taiyaki-flip.js';
 import midnightChase from './10-midnight-chase.js';
 import tokyoTowerBoss from './16-tokyo-tower-boss.js';
 
 /**
- * Plug-and-play client micro-game registry (16 games: 14 regular + 2 Boss Finales).
- * To add a new micro-game, import it above and append it to MICROGAMES.
+ * Plug-and-play client micro-game registry (20 games: 18 regular + 2 Boss Finales).
  */
 export const MICROGAMES = [
   brakeCheck,
@@ -34,6 +37,10 @@ export const MICROGAMES = [
   neonSwitch,
   cabSprint,
   bentoSlice,
+  crosswalkPhoto,
+  ticketGate,
+  capsuleGacha,
+  taiyakiFlip,
   midnightChase,
   tokyoTowerBoss,
 ];

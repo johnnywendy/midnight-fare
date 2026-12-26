@@ -24,6 +24,7 @@ export default {
       taps += 1;
       wobble = (taps % 2 === 0 ? 1 : -1) * 15;
       squash = 0.14;
+      ctx.audio.playCrank();
       ctx.audio.playTap(0.88 + Math.min(0.68, taps * 0.035));
       ctx.fx.shake(4.5, 0.08);
       ctx.fx.burst(x, y, taps % 2 === 0 ? ctx.palette.cabYellow : ctx.palette.cream, 7);

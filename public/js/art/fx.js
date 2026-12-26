@@ -1,26 +1,40 @@
 import { PALETTE } from './palette.js';
 
 /**
- * Juicy comic FX toolkit: cel particles, confetti ribbons, touch ripples,
- * hitstop freeze-frames, comic stamp popups, screen flashes, and screen shake.
+ * Juicy comic FX toolkit v3: cel particles, confetti ribbons, touch ripples,
+ * live drag/swipe trails, hold-ring feedback, edge-glow borders, hitstop,
+ * spring popups, and screen shake.
  */
 export class StageFX {
   constructor() {
     this.particles = [];
     this.ripples = [];
+    this.trail = [];
     this.popups = [];
     this.shakeTime = 0;
     this.shakeMag = 0;
     this.flashColor = null;
     this.flashAlpha = 0;
+    this.edgeColor = null;
+    this.edgeAlpha = 0;
     this.hitstopTime = 0;
     this.speedlineAlpha = 0;
+  }
+
+  addTrailPoint(x, y) {
+    this.trail.push({ x, y, life: 0.18, maxLife: 0.18 });
+    if (this.trail.length > 20) this.trail.shift();
+  }
+
+  edgeGlow(color = PALETTE.mint, alpha = 0.72) {
+    this.edgeColor = color;
+    this.edgeAlpha = alpha;
   }
 
   burst(x, y, color = PALETTE.cabYellow, count = 12) {
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-      const spd = 90 + Math.random() * 230;
+      const spd = 90 + Math.random() * 235;
       this.particles.push({
         x,
         y,
@@ -38,22 +52,23 @@ export class StageFX {
 
   celebrate(w, h) {
     const colors = [PALETTE.cabYellow, PALETTE.mint, PALETTE.cream, PALETTE.amber, PALETTE.meterRed];
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 32; i++) {
       this.particles.push({
-        x: w * (0.15 + Math.random() * 0.7),
-        y: h * (0.25 + Math.random() * 0.25),
-        vx: (Math.random() - 0.5) * 320,
-        vy: -140 - Math.random() * 220,
+        x: w * (0.12 + Math.random() * 0.76),
+        y: h * (0.24 + Math.random() * 0.25),
+        vx: (Math.random() - 0.5) * 340,
+        vy: -140 - Math.random() * 230,
         size: 6 + Math.random() * 6,
         rot: Math.random() * Math.PI,
         vrot: (Math.random() - 0.5) * 14,
         color: colors[i % colors.length],
         life: 0.8 + Math.random() * 0.45,
-        maxLife: 1.2,
+        maxLife: 1.25,
       });
     }
-    this.speedlineAlpha = 0.28;
-    this.flash(PALETTE.mint, 0.2);
+    this.speedlineAlpha = 0.3;
+    this.flash(PALETTE.mint, 0.22);
+    this.edgeGlow(PALETTE.mint, 0.85);
   }
 
   ripple(x, y, color = PALETTE.cabYellow) {
@@ -61,7 +76,7 @@ export class StageFX {
       x,
       y,
       r: 8,
-      maxR: 48,
+      maxR: 50,
       color,
       life: 0.28,
       maxLife: 0.28,
@@ -107,11 +122,13 @@ export class StageFX {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
       if (this.shakeTime === 0) this.shakeMag = 0;
     }
-    if (this.flashAlpha > 0) {
-      this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2.1);
-    }
-    if (this.speedlineAlpha > 0) {
-      this.speedlineAlpha = Math.max(0, this.speedlineAlpha - dt * 0.6);
+    if (this.flashAlpha > 0) this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2.1);
+    if (this.edgeAlpha > 0) this.edgeAlpha = Math.max(0, this.edgeAlpha - dt * 1.15);
+    if (this.speedlineAlpha > 0) this.speedlineAlpha = Math.max(0, this.speedlineAlpha - dt * 0.6);
+
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      this.trail[i].life -= dt;
+      if (this.trail[i].life <= 0) this.trail.splice(i, 1);
     }
 
     for (let i = this.ripples.length - 1; i >= 0; i--) {
@@ -157,7 +174,7 @@ export class StageFX {
   }
 
   render(g, w, h) {
-    // Celebratory speedline edge burst
+    // Celebratory speedlines
     if (this.speedlineAlpha > 0.01) {
       g.save();
       g.strokeStyle = PALETTE.cabYellow;
@@ -172,6 +189,26 @@ export class StageFX {
         g.beginPath();
         g.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
         g.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    // Glowing tactile pointer drag/swipe trail
+    if (this.trail.length > 1) {
+      g.save();
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      for (let i = 1; i < this.trail.length; i++) {
+        const a = this.trail[i - 1];
+        const b = this.trail[i];
+        const ratio = Math.max(0, b.life / b.maxLife);
+        g.globalAlpha = ratio * 0.52;
+        g.strokeStyle = PALETTE.cabYellow;
+        g.lineWidth = 2 + ratio * 7;
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
         g.stroke();
       }
       g.restore();
@@ -206,11 +243,16 @@ export class StageFX {
       g.restore();
     }
 
-    // Comic popups with spring pop-in scale
+    // Spring comic popups
     for (const pop of this.popups) {
       const ratio = Math.max(0, pop.life / pop.maxLife);
       const age = 1 - ratio;
-      const popScale = age < 0.14 ? 0.6 + (age / 0.14) * 0.55 : age < 0.25 ? 1.15 - ((age - 0.14) / 0.11) * 0.15 : 1;
+      const popScale =
+        age < 0.14
+          ? 0.6 + (age / 0.14) * 0.55
+          : age < 0.25
+            ? 1.15 - ((age - 0.14) / 0.11) * 0.15
+            : 1;
       g.save();
       g.globalAlpha = Math.min(1, ratio * 1.8);
       g.translate(pop.x, pop.y);
@@ -224,6 +266,16 @@ export class StageFX {
       g.strokeText(pop.text, 0, 0);
       g.fillStyle = pop.color;
       g.fillText(pop.text, 0, 0);
+      g.restore();
+    }
+
+    // Screen-edge tactile border pulse (mint on clear / red on miss)
+    if (this.edgeAlpha > 0.01 && this.edgeColor) {
+      g.save();
+      g.globalAlpha = this.edgeAlpha;
+      g.strokeStyle = this.edgeColor;
+      g.lineWidth = 14;
+      g.strokeRect(4, 4, w - 8, h - 8);
       g.restore();
     }
 

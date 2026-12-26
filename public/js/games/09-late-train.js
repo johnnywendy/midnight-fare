@@ -79,7 +79,7 @@ export default {
           doorGap = Math.min(0.95, doorGap + dt * 1.45);
           if (!enteredGreenSound && holdProgress >= greenStart) {
             enteredGreenSound = true;
-            ctx.audio.playCoin(1.3);
+            ctx.audio.playYamanoteChime();
           }
           if (holdProgress >= 0.99) {
             releaseHold();
@@ -103,6 +103,9 @@ export default {
         const carY = h * 0.14;
         const carH = h * 0.68;
         ctx.art.drawCelRect(g, 18, carY, w - 36, carH, 16, '#C8D3DC');
+        // Overhead glowing LED destination board
+        ctx.art.drawCelRect(g, 30, carY + 12, 134, 24, 6, '#0E131A', false);
+        ctx.art.drawCelText(g, '山手線 SHINJUKU', 97, carY + 24, 11, ctx.palette.amber);
         g.fillStyle = ctx.palette.mint;
         g.fillRect(21, carY + carH * 0.58, w - 42, 16);
         g.strokeStyle = ctx.palette.ink;

@@ -106,7 +106,7 @@ wss.on('connection', (ws) => {
       ws.playerId = player.id;
 
       // Optional solo/quick-fill bots if requested
-      if (['coop', 'vs', 'survival'].includes(msg.initialMode)) {
+      if (['coop', 'vs', 'survival', 'endless'].includes(msg.initialMode)) {
         room.settings.mode = msg.initialMode;
       }
       if (Number(msg.fillBots) > 0) {
@@ -176,6 +176,16 @@ wss.on('connection', (ws) => {
           gameEngine.broadcastRoomState(room);
         }
         break;
+
+      case 'fill_bots': {
+        let added = false;
+        while (room.players.length < CONFIG.MAX_PLAYERS) {
+          if (!roomManager.addBot(room, ws.playerId)) break;
+          added = true;
+        }
+        if (added) gameEngine.broadcastRoomState(room);
+        break;
+      }
 
       case 'remove_bot':
         if (roomManager.removeBot(room, ws.playerId, msg.botId || null)) {

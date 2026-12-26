@@ -26,20 +26,21 @@ export function renderTitleScreen(root, state, actions) {
   const savedName = state.savedName || '';
   const savedAvatar = state.savedAvatar || CHARACTERS[0].id;
   const stats = state.career || { bestFare: 0, matches: 0, totalStars: 0 };
+  const initialChar = getCharacter(savedAvatar);
 
   root.innerHTML = `
     <div class="screen-scroll">
       <div class="container">
         <div class="title-grid">
           <section class="panel hero-card anim-pop">
-            <div class="hero-kicker">TOKYO 02:14 AM • 16 GAMES • UP TO 8 PLAYERS</div>
+            <div class="hero-kicker">TOKYO 02:14 AM • ${MICROGAMES.length} GAMES • UP TO 8 PLAYERS</div>
             <h1 class="hero-title">MIDNIGHT<br/><span class="accent">FARE</span></h1>
             <p class="hero-sub">
               Jump into a late-night Tokyo cab with up to 8 friends on phones, tablets, or laptops.
-              Compete in <strong>VS Fare Frenzy</strong>, team up in <strong>Co-op Night Shift</strong>, or outlast everyone in <strong>Survival</strong>!
+              Play <strong>VS Fare Frenzy</strong>, <strong>Co-op Night Shift</strong>, <strong>Survival</strong>, or <strong>Endless Rush</strong>!
             </p>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-dark btn-sm" id="btn-open-practice">Practice Lab (16 Games)</button>
+              <button type="button" class="btn btn-dark btn-sm" id="btn-open-practice">Practice Lab (${MICROGAMES.length} Games)</button>
               <button type="button" class="btn btn-dark btn-sm" id="btn-open-cast">Cast &amp; Art System</button>
             </div>
             ${stats.bestFare > 0 || stats.totalStars > 0
@@ -50,14 +51,18 @@ export function renderTitleScreen(root, state, actions) {
                 </div>`
               : ''
             }
-            <div class="hero-cast-row" aria-label="Playable characters">
+            <div class="hero-cast-row" aria-label="Playable characters" id="hero-cast-row">
               ${CHARACTERS.map(
                 (c) => `
-                <div class="hero-cast-badge" title="${esc(c.name)} — ${esc(c.role)}">
-                  ${renderAvatarSVG(c.id, 'idle')}
-                </div>
+                <button type="button" class="hero-cast-badge ${c.id === initialChar.id ? 'active' : ''}" data-hero-char="${c.id}" aria-label="${esc(c.name)} — ${esc(c.role)}" title="${esc(c.name)} — ${esc(c.role)}">
+                  ${renderAvatarSVG(c.id, c.id === initialChar.id ? 'hyped' : 'idle')}
+                </button>
               `
               ).join('')}
+            </div>
+            <div class="hero-banter" id="hero-banter">
+              <span class="tag tag-host">${esc(initialChar.name)} • ${esc(initialChar.role)}</span>
+              <span>“${esc(initialChar.tagline)}”</span>
             </div>
           </section>
 
@@ -72,8 +77,8 @@ export function renderTitleScreen(root, state, actions) {
               <div class="avatar-picker-grid" id="title-avatar-grid">
                 ${CHARACTERS.map(
                   (c) => `
-                  <button type="button" class="avatar-option ${c.id === savedAvatar ? 'selected' : ''}" data-avatar="${c.id}">
-                    ${renderAvatarSVG(c.id, c.id === savedAvatar ? 'happy' : 'idle')}
+                  <button type="button" class="avatar-option ${c.id === savedAvatar ? 'selected' : ''}" data-avatar="${c.id}" aria-label="Select ${esc(c.name)}">
+                    ${renderAvatarSVG(c.id, c.id === savedAvatar ? 'hyped' : 'idle')}
                     <span>${esc(c.name)}</span>
                   </button>
                 `
@@ -102,18 +107,33 @@ export function renderTitleScreen(root, state, actions) {
   let selectedAvatar = savedAvatar;
   const nameInput = root.querySelector('#input-name');
   const codeInput = root.querySelector('#input-room-code');
+  const banterEl = root.querySelector('#hero-banter');
+
+  function syncAvatarSelection(charId) {
+    selectedAvatar = charId;
+    const char = getCharacter(charId);
+    actions.onPickSavedAvatar(charId);
+    root.querySelectorAll('#title-avatar-grid .avatar-option').forEach((b) => {
+      const isSel = b.dataset.avatar === charId;
+      b.classList.toggle('selected', isSel);
+      b.innerHTML = `${renderAvatarSVG(b.dataset.avatar, isSel ? 'hyped' : 'idle')}<span>${esc(getCharacter(b.dataset.avatar).name)}</span>`;
+    });
+    root.querySelectorAll('[data-hero-char]').forEach((b) => {
+      const active = b.dataset.heroChar === charId;
+      b.classList.toggle('active', active);
+      b.innerHTML = renderAvatarSVG(b.dataset.heroChar, active ? 'hyped' : 'idle');
+    });
+    if (banterEl) {
+      banterEl.innerHTML = `<span class="tag tag-host">${esc(char.name)} • ${esc(char.role)}</span><span>“${esc(char.tagline)}”</span>`;
+    }
+  }
 
   root.querySelectorAll('#title-avatar-grid .avatar-option').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedAvatar = btn.dataset.avatar;
-      actions.onPickSavedAvatar(selectedAvatar);
-      root.querySelectorAll('#title-avatar-grid .avatar-option').forEach((b) => {
-        const isSel = b.dataset.avatar === selectedAvatar;
-        b.classList.toggle('selected', isSel);
-        const charId = b.dataset.avatar;
-        b.innerHTML = `${renderAvatarSVG(charId, isSel ? 'happy' : 'idle')}<span>${esc(getCharacter(charId).name)}</span>`;
-      });
-    });
+    btn.addEventListener('click', () => syncAvatarSelection(btn.dataset.avatar));
+  });
+
+  root.querySelectorAll('[data-hero-char]').forEach((btn) => {
+    btn.addEventListener('click', () => syncAvatarSelection(btn.dataset.heroChar));
   });
 
   codeInput.addEventListener('input', () => {
@@ -159,6 +179,7 @@ export function renderLobbyScreen(root, state, actions) {
   const humanTakenAvatars = new Set(
     room.players.filter((p) => p.id !== myPlayerId && !p.isBot).map((p) => p.avatar)
   );
+  const mutator = room.settings.mutator || 'standard';
 
   const slots = [];
   for (let i = 0; i < 8; i++) {
@@ -170,7 +191,7 @@ export function renderLobbyScreen(root, state, actions) {
         <div class="seat-card ${isMe ? 'is-me' : ''}">
           ${emoteText ? `<div class="seat-emote-pop">${esc(emoteText)}</div>` : ''}
           ${isHost && p.isBot ? `<button type="button" class="seat-remove-bot" data-remove-bot="${p.id}" title="Remove bot">×</button>` : ''}
-          <div class="seat-avatar">${renderAvatarSVG(p.avatar, p.expression || 'idle')}</div>
+          <div class="seat-avatar">${renderAvatarSVG(p.avatar, emoteText ? 'hyped' : p.expression || 'idle')}</div>
           <div class="seat-name">${esc(p.name)}</div>
           <div class="seat-tags">
             ${p.isHost ? `<span class="tag tag-host">HOST</span>` : ''}
@@ -190,7 +211,9 @@ export function renderLobbyScreen(root, state, actions) {
       ? 'Start Co-op Night Shift →'
       : room.settings.mode === 'survival'
         ? 'Start Survival Last Cab →'
-        : 'Start VS Fare Frenzy →';
+        : room.settings.mode === 'endless'
+          ? 'Start Endless Rush →'
+          : 'Start VS Fare Frenzy →';
 
   root.innerHTML = `
     <div class="screen-scroll">
@@ -221,7 +244,10 @@ export function renderLobbyScreen(root, state, actions) {
               <div class="panel-title">
                 <span>PASSENGER MANIFEST (${room.players.length}/8)</span>
                 ${isHost && room.players.length < 8
-                  ? `<button type="button" class="btn btn-dark btn-sm" id="btn-add-bot">+ Add Bot</button>`
+                  ? `<div style="display:flex; gap:6px;">
+                       <button type="button" class="btn btn-dark btn-sm" id="btn-add-bot">+ Bot</button>
+                       <button type="button" class="btn btn-dark btn-sm" id="btn-fill-bots">Fill 8</button>
+                     </div>`
                   : ''}
               </div>
               <div class="roster-grid">${slots.join('')}</div>
@@ -229,18 +255,18 @@ export function renderLobbyScreen(root, state, actions) {
 
             <div class="emote-bar">
               <span class="field-label" style="align-self:center; margin-right:4px;">HONK:</span>
-              ${['🚕 Let’s roll!', '🔥 Ready!', '🍜 Ramen time', '😱 Co-op?', '👑 VS me!'].map(
+              ${['🚕 HONK!', '🔥 Ready!', '🍜 Ramen time', '😱 Co-op?', '👑 VS me!'].map(
                 (txt) => `<button type="button" class="emote-chip" data-emote="${esc(txt)}">${esc(txt)}</button>`
               ).join('')}
             </div>
           </section>
 
-          <section class="panel" style="display:flex; flex-direction:column; gap:14px;">
+          <section class="panel" style="display:flex; flex-direction:column; gap:13px;">
             <div class="panel-title"><span>RIDE SETTINGS</span>${!isHost ? `<span class="tag tag-host">HOST CONTROLS</span>` : ''}</div>
 
             <div class="field">
               <span class="field-label">Party Mode</span>
-              <div class="seg-control seg-control-3">
+              <div class="seg-control">
                 <button type="button" class="seg-btn ${room.settings.mode === 'vs' ? 'active' : ''}" data-mode="vs" ${!isHost ? 'disabled' : ''}>
                   VS FRENZY
                   <small>Most ¥ wins</small>
@@ -253,20 +279,45 @@ export function renderLobbyScreen(root, state, actions) {
                   SURVIVAL
                   <small>3 lives KO</small>
                 </button>
+                <button type="button" class="seg-btn ${room.settings.mode === 'endless' ? 'active-purple' : ''}" data-mode="endless" ${!isHost ? 'disabled' : ''}>
+                  ENDLESS RUSH
+                  <small>Infinite gears!</small>
+                </button>
               </div>
             </div>
 
+            ${room.settings.mode !== 'endless'
+              ? `<div class="field">
+                  <span class="field-label">Shift Length</span>
+                  <div class="seg-control seg-control-3">
+                    <button type="button" class="seg-btn ${room.settings.length === 'quick' ? 'active' : ''}" data-length="quick" ${!isHost ? 'disabled' : ''}>
+                      Short<small>7 stops</small>
+                    </button>
+                    <button type="button" class="seg-btn ${room.settings.length === 'standard' ? 'active' : ''}" data-length="standard" ${!isHost ? 'disabled' : ''}>
+                      Standard<small>10 stops</small>
+                    </button>
+                    <button type="button" class="seg-btn ${room.settings.length === 'marathon' ? 'active' : ''}" data-length="marathon" ${!isHost ? 'disabled' : ''}>
+                      Dawn<small>14 stops</small>
+                    </button>
+                  </div>
+                </div>`
+              : ''
+            }
+
             <div class="field">
-              <span class="field-label">Shift Length</span>
-              <div class="seg-control seg-control-3">
-                <button type="button" class="seg-btn ${room.settings.length === 'quick' ? 'active' : ''}" data-length="quick" ${!isHost ? 'disabled' : ''}>
-                  Short<small>7 stops</small>
+              <span class="field-label">Party Mutator</span>
+              <div class="mutator-row">
+                <button type="button" class="seg-btn ${mutator === 'standard' ? 'active' : ''}" data-mutator="standard" ${!isHost ? 'disabled' : ''}>
+                  Classic<small>Balanced</small>
                 </button>
-                <button type="button" class="seg-btn ${room.settings.length === 'standard' ? 'active' : ''}" data-length="standard" ${!isHost ? 'disabled' : ''}>
-                  Standard<small>10 stops</small>
+                <button type="button" class="seg-btn ${mutator === 'fever' ? 'active' : ''}" data-mutator="fever" ${!isHost ? 'disabled' : ''}>
+                  Fever Night<small>Every stop 2×/Heal</small>
                 </button>
-                <button type="button" class="seg-btn ${room.settings.length === 'marathon' ? 'active' : ''}" data-length="marathon" ${!isHost ? 'disabled' : ''}>
-                  Dawn<small>14 stops</small>
+                <button type="button" class="seg-btn ${mutator === 'chaos' ? 'active-red' : ''}" data-mutator="chaos" ${!isHost ? 'disabled' : ''}>
+                  Turbo Chaos<small>Start at Gear 2!</small>
+                </button>
+                <button type="button" class="seg-btn ${mutator === 'boss-rush' ? 'active-purple' : ''}" data-mutator="boss-rush" ${!isHost ? 'disabled' : ''}>
+                  Boss Rush<small>Extra Boss stages</small>
                 </button>
               </div>
             </div>
@@ -279,7 +330,7 @@ export function renderLobbyScreen(root, state, actions) {
                   const taken = humanTakenAvatars.has(c.id);
                   return `
                     <button type="button" class="avatar-option ${isMine ? 'selected' : ''} ${taken ? 'taken' : ''}" data-pick-avatar="${c.id}" ${taken ? 'disabled' : ''}>
-                      ${renderAvatarSVG(c.id, isMine ? 'happy' : 'idle')}
+                      ${renderAvatarSVG(c.id, isMine ? 'hyped' : 'idle')}
                       <span>${esc(c.name)}</span>
                     </button>
                   `;
@@ -309,6 +360,7 @@ export function renderLobbyScreen(root, state, actions) {
   });
   root.querySelector('#btn-leave-room')?.addEventListener('click', actions.onLeaveRoom);
   root.querySelector('#btn-add-bot')?.addEventListener('click', actions.onAddBot);
+  root.querySelector('#btn-fill-bots')?.addEventListener('click', actions.onFillBots);
   root.querySelectorAll('[data-remove-bot]').forEach((b) => {
     b.addEventListener('click', () => actions.onRemoveBot(b.dataset.removeBot));
   });
@@ -317,6 +369,9 @@ export function renderLobbyScreen(root, state, actions) {
   });
   root.querySelectorAll('[data-length]').forEach((b) => {
     b.addEventListener('click', () => actions.onUpdateSettings({ length: b.dataset.length }));
+  });
+  root.querySelectorAll('[data-mutator]').forEach((b) => {
+    b.addEventListener('click', () => actions.onUpdateSettings({ mutator: b.dataset.mutator }));
   });
   root.querySelectorAll('[data-pick-avatar]').forEach((b) => {
     b.addEventListener('click', () => actions.onUpdateAvatar(b.dataset.pickAvatar));
@@ -337,7 +392,7 @@ export function renderCastArtScreen(root, actions) {
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
             <div>
               <h2 style="margin:0; font-family:var(--font-display); font-size:1.6rem;">CAST &amp; ART SYSTEM</h2>
-              <div style="color:var(--text-muted); font-size:0.86rem;">Odd Taxi–inspired midnight neo-noir cel-shading &amp; expressive character system</div>
+              <div style="color:var(--text-muted); font-size:0.86rem;">Odd Taxi–inspired midnight neo-noir cel-shading &amp; 5-expression character system</div>
             </div>
             <button type="button" class="btn btn-cream btn-sm" id="btn-back-home">← Back</button>
           </div>
@@ -346,7 +401,7 @@ export function renderCastArtScreen(root, actions) {
             <div class="panel-title">
               <span>LIVE EXPRESSION TESTER</span>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                ${['idle', 'happy', 'shocked', 'cool'].map(
+                ${['idle', 'happy', 'hyped', 'shocked', 'cool'].map(
                   (ex) => `<button type="button" class="btn btn-sm ${activeExpr === ex ? 'btn-primary' : 'btn-dark'}" data-expr="${ex}">${ex.toUpperCase()}</button>`
                 ).join('')}
               </div>
@@ -401,49 +456,72 @@ export function renderCastArtScreen(root, actions) {
 }
 
 export function renderPracticeLabScreen(root, state, actions) {
+  let activeFilter = 'ALL';
   const mastery = state.mastery || {};
   const totalEarned = MICROGAMES.reduce((acc, g) => acc + (mastery[g.id] || 0), 0);
 
-  root.innerHTML = `
-    <div class="screen-scroll">
-      <div class="container">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <div>
-            <h2 style="margin:0; font-family:var(--font-display); font-size:1.6rem;">PRACTICE LAB (${MICROGAMES.length} GAMES)</h2>
-            <div style="color:var(--text-muted); font-size:0.86rem;">Clear Gear 1, 2 &amp; 3 to earn ★ ★ ★ Mastery Stars (${totalEarned}/${MICROGAMES.length * 3})</div>
-          </div>
-          <button type="button" class="btn btn-cream btn-sm" id="btn-back-home">← Back</button>
-        </div>
+  const draw = () => {
+    const filtered =
+      activeFilter === 'ALL'
+        ? MICROGAMES
+        : MICROGAMES.filter((g) => g.controlTag === activeFilter);
 
-        <div class="practice-grid">
-          ${MICROGAMES.map((g, i) => {
-            const stars = mastery[g.id] || 0;
-            return `
-            <div class="panel" style="padding:14px; display:flex; flex-direction:column; gap:8px; justify-content:space-between;">
-              <div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                  <span class="tag ${g.isBoss ? 'tag-off' : 'tag-host'}">${g.isBoss ? 'BOSS FINALE' : `#${String(i + 1).padStart(2, '0')} ${g.controlTag}`}</span>
-                  <span class="mastery-stars" title="${stars}/3 Gear Stars">
-                    ${[1, 2, 3].map((n) => `<span class="${n <= stars ? '' : 'dim'}">★</span>`).join('')}
-                  </span>
-                </div>
-                <div style="font-family:var(--font-display); font-size:1.1rem;">${esc(g.title)}</div>
-                <div style="font-size:0.8rem; color:var(--cab-yellow); font-weight:800; margin-top:2px;">${esc(g.verb)}</div>
-                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">${esc(g.hint)}</div>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm btn-block" data-play-game="${g.id}">Play Now</button>
+    root.innerHTML = `
+      <div class="screen-scroll">
+        <div class="container">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0; font-family:var(--font-display); font-size:1.6rem;">PRACTICE LAB (${MICROGAMES.length} GAMES)</h2>
+              <div style="color:var(--text-muted); font-size:0.86rem;">Clear Gear 1, 2 &amp; 3 to earn ★ ★ ★ Mastery Stars (${totalEarned}/${MICROGAMES.length * 3})</div>
             </div>
-          `;
-          }).join('')}
+            <button type="button" class="btn btn-cream btn-sm" id="btn-back-home">← Back</button>
+          </div>
+
+          <div class="filter-bar">
+            ${['ALL', 'TAP', 'SWIPE', 'DRAG', 'MASH', 'HOLD', 'RHYTHM', 'BOSS'].map(
+              (f) => `<button type="button" class="btn btn-sm ${activeFilter === f ? 'btn-primary' : 'btn-dark'}" data-filter="${f}">${f}</button>`
+            ).join('')}
+          </div>
+
+          <div class="practice-grid">
+            ${filtered.map((g) => {
+              const idx = MICROGAMES.indexOf(g);
+              const stars = mastery[g.id] || 0;
+              return `
+              <div class="panel" style="padding:14px; display:flex; flex-direction:column; gap:8px; justify-content:space-between;">
+                <div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                    <span class="tag ${g.isBoss ? 'tag-off' : 'tag-host'}">${g.isBoss ? 'BOSS FINALE' : `#${String(idx + 1).padStart(2, '0')} ${g.controlTag}`}</span>
+                    <span class="mastery-stars" title="${stars}/3 Gear Stars">
+                      ${[1, 2, 3].map((n) => `<span class="${n <= stars ? '' : 'dim'}">★</span>`).join('')}
+                    </span>
+                  </div>
+                  <div style="font-family:var(--font-display); font-size:1.1rem;">${esc(g.title)}</div>
+                  <div style="font-size:0.8rem; color:var(--cab-yellow); font-weight:800; margin-top:2px;">${esc(g.verb)}</div>
+                  <div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">${esc(g.hint)}</div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm btn-block" data-play-game="${g.id}">Play Now</button>
+              </div>
+            `;
+            }).join('')}
+          </div>
         </div>
       </div>
-    </div>
-  `;
+    `;
 
-  root.querySelector('#btn-back-home').addEventListener('click', actions.onBackHome);
-  root.querySelectorAll('[data-play-game]').forEach((b) => {
-    b.addEventListener('click', () => actions.onLaunchPractice(b.dataset.playGame));
-  });
+    root.querySelector('#btn-back-home').addEventListener('click', actions.onBackHome);
+    root.querySelectorAll('[data-filter]').forEach((b) => {
+      b.addEventListener('click', () => {
+        activeFilter = b.dataset.filter;
+        draw();
+      });
+    });
+    root.querySelectorAll('[data-play-game]').forEach((b) => {
+      b.addEventListener('click', () => actions.onLaunchPractice(b.dataset.playGame));
+    });
+  };
+
+  draw();
 }
 
 export function renderGameShell(root, { isPractice = false } = {}) {
@@ -488,7 +566,7 @@ export function updatePlayersStrip(stripEl, players, myPlayerId, mode = 'vs') {
   stripEl.innerHTML = players
     .map((p) => {
       const sub =
-        mode === 'survival'
+        mode === 'survival' || mode === 'endless'
           ? p.eliminated
             ? 'OUT 👻'
             : '❤️'.repeat(Math.max(0, p.hearts ?? 0))
@@ -514,8 +592,8 @@ export function renderBriefingOverlay(overlayEl, round, { isGhost = false } = {}
     ${round.gearChanged ? `<div class="speedup-ribbon anim-stamp">⚡ SPEED UP! ${esc(round.gearLabel)} ⚡</div>` : ''}
     ${round.game.isBoss ? `<div class="speedup-ribbon anim-stamp" style="background:var(--meter-red); color:var(--cream);">★ BOSS FINAL FARE (2×) ★</div>` : ''}
     ${round.fever ? `<div class="fever-ribbon anim-stamp">✨ ${esc(round.fever.label)}: ${esc(round.fever.detail)}</div>` : ''}
-    <div class="verb-banner ${round.game.isBoss ? 'boss' : ''} anim-verb">
-      <div class="control-glyph-pill">${esc(glyph)}</div>
+    <div class="verb-banner ${round.game.isBoss ? 'boss' : ''} anim-manga">
+      <div class="control-glyph-pill anim-glyph">${esc(glyph)}</div>
       <div class="verb-kicker">${esc(round.district)}</div>
       <div class="verb-text">${esc(round.game.verb)}</div>
       <div class="verb-hint">${isGhost ? '👻 Eliminated — cheer on the remaining riders!' : esc(round.game.hint)}</div>
@@ -543,7 +621,7 @@ export function renderIntermissionOverlay(overlayEl, summary, room, myPlayerId, 
         ? 'BACKSEAT GHOST 👻'
         : iWon
           ? `CLEAR! +¥${me?.lastDelta || 0}`
-          : summary.mode === 'survival'
+          : summary.mode === 'survival' || summary.mode === 'endless'
             ? 'MISS! -1 ❤️'
             : 'MISSED!';
 
@@ -560,13 +638,17 @@ export function renderIntermissionOverlay(overlayEl, summary, room, myPlayerId, 
   overlayEl.classList.remove('transparent');
   overlayEl.innerHTML = `
     <div class="stamp-badge ${iWon ? 'stamp-pass' : 'stamp-fail'} anim-stamp">${esc(stampText)}</div>
+    ${summary.dramaBadge
+      ? `<div class="drama-pill ${esc(summary.dramaBadge.kind)} anim-pop">${esc(summary.dramaBadge.text)}</div>`
+      : ''
+    }
     <div style="margin-top:8px; font-family:var(--font-mono); font-size:0.8rem; color:var(--cab-yellow); font-weight:800;">
       ${esc(subLine)}
     </div>
     ${summary.speaker
       ? `
-      <div style="display:flex; align-items:center; gap:12px; margin-top:14px; max-width:420px;">
-        <div class="seat-avatar anim-cab" style="width:64px; height:64px; flex-shrink:0;">
+      <div style="display:flex; align-items:center; gap:12px; margin-top:12px; max-width:420px;">
+        <div class="seat-avatar anim-cab" style="width:62px; height:62px; flex-shrink:0;">
           ${renderAvatarSVG(summary.speaker.avatar, summary.speaker.expression || 'idle')}
         </div>
         <div class="speech-bubble anim-pop" style="text-align:left;">
@@ -576,7 +658,7 @@ export function renderIntermissionOverlay(overlayEl, summary, room, myPlayerId, 
       </div>`
       : ''
     }
-    <div class="emote-bar" style="margin-top:14px; justify-content:center;">
+    <div class="emote-bar" style="margin-top:12px; justify-content:center;">
       ${['🔥 NICE!', '😱 CLOSE!', '💨 FAST!', '🚕 HONK!'].map(
         (txt) => `<button type="button" class="emote-chip" data-live-emote="${esc(txt)}">${esc(txt)}</button>`
       ).join('')}
@@ -591,6 +673,7 @@ export function renderIntermissionOverlay(overlayEl, summary, room, myPlayerId, 
 export function renderPodiumScreen(root, state, actions) {
   const { podium, room, myPlayerId } = state;
   const isHost = room.hostId === myPlayerId;
+  const top = podium.ranked;
 
   const headerTitle =
     podium.mode === 'coop'
@@ -598,13 +681,50 @@ export function renderPodiumScreen(root, state, actions) {
         ? `DAWN BREAKS! GRADE ${podium.coopGrade}`
         : 'OUT OF GAS IN SHINJUKU!'
       : podium.mode === 'survival'
-        ? `${podium.ranked[0]?.name || 'DRIVER'} SURVIVES THE NIGHT!`
-        : `${podium.ranked[0]?.name || 'DRIVER'} TAKES THE FARE!`;
+        ? `${top[0]?.name || 'DRIVER'} SURVIVES THE NIGHT!`
+        : podium.mode === 'endless'
+          ? `REACHED STOP #${podium.totalRounds}!`
+          : `${top[0]?.name || 'DRIVER'} TAKES THE FARE!`;
 
   const headerSub =
     podium.mode === 'coop'
       ? `${podium.crewClears}/${podium.totalRounds} stops cleared • ${podium.heartsLeft}/${podium.maxHearts} Cab Hearts remaining`
       : `Final standings across ${podium.totalRounds} midnight stops`;
+
+  const podiumStageHtml =
+    top.length >= 2
+      ? `
+      <div class="podium-stage">
+        ${top[1]
+          ? `<div class="podium-col">
+               <div class="seat-avatar" style="width:58px; height:58px;">${renderAvatarSVG(top[1].avatar, 'happy')}</div>
+               <div class="podium-pillar p2">
+                 <strong style="font-size:0.85rem;">#2 ${esc(top[1].name)}</strong>
+                 <span style="font-family:var(--font-mono); font-size:0.72rem;">¥${top[1].score.toLocaleString()}</span>
+               </div>
+             </div>`
+          : '<div></div>'
+        }
+        <div class="podium-col">
+          <div class="podium-crown">👑</div>
+          <div class="seat-avatar anim-cab" style="width:70px; height:70px; border-color:var(--cab-yellow);">${renderAvatarSVG(top[0].avatar, 'hyped')}</div>
+          <div class="podium-pillar p1">
+            <strong style="font-size:0.95rem;">#1 ${esc(top[0].name)}</strong>
+            <span style="font-family:var(--font-mono); font-size:0.78rem; font-weight:800;">¥${top[0].score.toLocaleString()}</span>
+          </div>
+        </div>
+        ${top[2]
+          ? `<div class="podium-col">
+               <div class="seat-avatar" style="width:54px; height:54px;">${renderAvatarSVG(top[2].avatar, 'happy')}</div>
+               <div class="podium-pillar p3">
+                 <strong style="font-size:0.82rem;">#3 ${esc(top[2].name)}</strong>
+                 <span style="font-family:var(--font-mono); font-size:0.7rem;">¥${top[2].score.toLocaleString()}</span>
+               </div>
+             </div>`
+          : '<div></div>'
+        }
+      </div>`
+      : '';
 
   root.innerHTML = `
     <div class="screen-scroll">
@@ -615,15 +735,21 @@ export function renderPodiumScreen(root, state, actions) {
               ? 'NIGHT SHIFT COMPLETE'
               : podium.mode === 'survival'
                 ? 'LAST CAB STANDING'
-                : 'FARE FRENZY FINAL'
+                : podium.mode === 'endless'
+                  ? 'ENDLESS RUSH COMPLETE'
+                  : 'FARE FRENZY FINAL'
           }</div>
           <h2 class="hero-title" style="font-size:clamp(1.6rem, 5vw, 2.3rem);">${esc(headerTitle)}</h2>
           <p class="hero-sub" style="margin:8px auto 0;">${esc(headerSub)}</p>
+          ${podiumStageHtml}
+          <div style="margin-top:12px;">
+            <button type="button" class="btn btn-cream btn-sm" id="btn-copy-recap">📋 Copy Party Scorecard</button>
+          </div>
         </section>
 
         <section class="panel" style="display:flex; flex-direction:column; gap:8px;">
           <div class="panel-title"><span>FINAL PASSENGER MANIFEST</span></div>
-          ${podium.ranked
+          ${top
             .map(
               (r) => `
             <div class="podium-row rank-${r.rank}">
@@ -636,7 +762,7 @@ export function renderPodiumScreen(root, state, actions) {
                   ${esc(r.name)} ${r.id === myPlayerId ? '<span class="tag tag-you">YOU</span>' : ''} ${r.isBot ? '<span class="tag tag-bot">BOT</span>' : ''}
                 </div>
                 <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--text-muted);">
-                  ${r.wins} clears • ${r.bestStreak}x streak${podium.mode === 'survival' ? (r.eliminated ? ' • KO' : ` • ${'❤️'.repeat(r.hearts)}`) : ''}
+                  ${r.wins} clears • ${r.bestStreak}x streak${podium.mode === 'survival' || podium.mode === 'endless' ? (r.eliminated ? ' • KO' : ` • ${'❤️'.repeat(r.hearts)}`) : ''}
                 </div>
               </div>
               <div style="font-family:var(--font-mono); font-weight:800; font-size:1rem; color:var(--cab-yellow);">
@@ -673,10 +799,11 @@ export function renderPodiumScreen(root, state, actions) {
           ? `
           <div class="panel" style="padding:12px;">
             <div class="field-label" style="margin-bottom:6px;">SWITCH MODE FOR REMATCH</div>
-            <div class="seg-control seg-control-3">
+            <div class="seg-control">
               <button type="button" class="seg-btn ${room.settings.mode === 'vs' ? 'active' : ''}" data-podium-mode="vs">VS Frenzy</button>
               <button type="button" class="seg-btn ${room.settings.mode === 'coop' ? 'active-mint' : ''}" data-podium-mode="coop">Co-op Shift</button>
               <button type="button" class="seg-btn ${room.settings.mode === 'survival' ? 'active-red' : ''}" data-podium-mode="survival">Survival</button>
+              <button type="button" class="seg-btn ${room.settings.mode === 'endless' ? 'active-purple' : ''}" data-podium-mode="endless">Endless Rush</button>
             </div>
           </div>`
           : ''
@@ -693,6 +820,15 @@ export function renderPodiumScreen(root, state, actions) {
     </div>
   `;
 
+  root.querySelector('#btn-copy-recap')?.addEventListener('click', () => {
+    const medals = ['🥇', '🥈', '🥉'];
+    const lines = [
+      `🚕 MIDNIGHT FARE (${podium.mode.toUpperCase()} • ${podium.totalRounds} stops)`,
+      ...top.slice(0, 4).map((r, i) => `${medals[i] || `#${i + 1}`} ${r.name} — ¥${r.score.toLocaleString()} (${r.wins} clears)`),
+      `Play: ${window.location.origin}`,
+    ];
+    actions.onCopyText(lines.join('\n'), 'Party scorecard copied to clipboard!');
+  });
   root.querySelectorAll('[data-podium-mode]').forEach((b) => {
     b.addEventListener('click', () => actions.onUpdateSettings({ mode: b.dataset.podiumMode }));
   });

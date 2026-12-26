@@ -211,6 +211,7 @@ function launchPracticeGame(gameId) {
   cleanupGameHost();
   state.view = 'practice-play';
   state.bgActive = false;
+  document.getElementById('app')?.classList.add('in-game');
 
   const game = getMicrogame(gameId);
   renderGameShell(screenRoot, { isPractice: true });
@@ -386,6 +387,19 @@ const actions = {
     soundEngine.playClick();
     socketClient.send({ type: 'add_bot' });
   },
+  onFillBots() {
+    soundEngine.playJoin();
+    socketClient.send({ type: 'fill_bots' });
+  },
+  async onCopyText(text, successMsg) {
+    soundEngine.playClick();
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(successMsg || 'Copied!');
+    } catch {
+      showToast('Copied summary ready!');
+    }
+  },
   onRemoveBot(botId) {
     soundEngine.playClick();
     socketClient.send({ type: 'remove_bot', botId });
@@ -433,7 +447,12 @@ function updateGameHud(room, round = null) {
   const match = room.match;
   if (!match) return;
 
-  if (stopEl) stopEl.textContent = `STOP ${match.roundIndex + 1}/${match.totalRounds}`;
+  if (stopEl) {
+    stopEl.textContent =
+      match.mode === 'endless'
+        ? `STOP #${match.roundIndex + 1} ∞`
+        : `STOP ${match.roundIndex + 1}/${match.totalRounds}`;
+  }
   if (gearEl) {
     gearEl.textContent = match.gearLabel || `GEAR ${match.gear}`;
     gearEl.className = `hud-pill ${round?.game?.isBoss ? 'hud-pill-boss' : 'hud-pill-gear'}`;
@@ -453,7 +472,7 @@ function updateGameHud(room, round = null) {
         html += `<span class="${i < match.hearts ? '' : 'heart-off'}">❤️</span>`;
       }
       heartsEl.innerHTML = html;
-    } else if (match.mode === 'survival' && me) {
+    } else if ((match.mode === 'survival' || match.mode === 'endless') && me) {
       heartsEl.style.display = 'inline-flex';
       let html = '';
       for (let i = 0; i < match.maxHearts; i++) {
@@ -490,7 +509,9 @@ function updateGameHud(room, round = null) {
 }
 
 function renderCurrentView() {
-  state.bgActive = state.view !== 'game' && state.view !== 'practice-play';
+  const inGame = state.view === 'game' || state.view === 'practice-play';
+  state.bgActive = !inGame;
+  document.getElementById('app')?.classList.toggle('in-game', inGame);
   if (state.view === 'title') {
     renderTitleScreen(screenRoot, state, actions);
   } else if (state.view === 'cast') {
@@ -584,6 +605,7 @@ socketClient.onMessage((msg) => {
 
       if (state.view !== 'game') {
         state.view = 'game';
+        document.getElementById('app')?.classList.add('in-game');
         renderGameShell(screenRoot);
       }
 
@@ -596,10 +618,14 @@ socketClient.onMessage((msg) => {
       if (!microgameHost && canvas) {
         microgameHost = new MicrogameHost({ canvas, timerFillEl: timerFill });
       }
+      const meBrief = msg.room.players.find((p) => p.id === state.myPlayerId);
       microgameHost?.startTransitScene({
         speed: msg.round.speedMultiplier || 1,
         mood: msg.round.game.isBoss ? 'boss' : msg.round.gearChanged ? 'speedup' : 'normal',
         gear: msg.round.gear || 1,
+        stopIndex: msg.round.index || 0,
+        totalStops: msg.round.total || 10,
+        fare: meBrief?.score || 0,
       });
 
       if (timerFill) {
@@ -723,6 +749,9 @@ socketClient.onMessage((msg) => {
         speed: state.activeRound?.speedMultiplier || 1,
         mood: passed ? 'pass' : 'fail',
         gear: state.activeRound?.gear || 1,
+        stopIndex: msg.summary.roundIndex || 0,
+        totalStops: msg.summary.totalRounds || 10,
+        fare: me?.score || 0,
       });
 
       updateGameHud(msg.room, state.activeRound);
@@ -730,7 +759,9 @@ socketClient.onMessage((msg) => {
       if (overlayEl) {
         renderIntermissionOverlay(overlayEl, msg.summary, msg.room, state.myPlayerId, actions.onSendEmote);
       }
-      if (msg.summary.mode === 'coop') {
+      if (msg.summary.perfectCab) {
+        soundEngine.playPerfectCab();
+      } else if (msg.summary.mode === 'coop') {
         if (msg.summary.crewPassed) soundEngine.playWin();
         else soundEngine.playFail();
       }

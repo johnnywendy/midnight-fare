@@ -1,5 +1,5 @@
 /**
- * Server-side micro-game catalog (16 games: 14 regular + 2 Boss Finales).
+ * Server-side micro-game catalog (20 games: 18 regular + 2 Boss Finales).
  * Keep IDs synchronized with public/js/games/registry.js.
  */
 export const MICROGAME_CATALOG = [
@@ -10,7 +10,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Tap once inside the gold crosswalk zone',
     controlTag: 'TAP',
     durationMs: 5600,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
     isBoss: false,
   },
@@ -21,7 +21,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Tap the order toppings from left to right',
     controlTag: 'TAP',
     durationMs: 6800,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 3,
     isBoss: false,
@@ -33,7 +33,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Mash tap fast to drop the hot coffee',
     controlTag: 'MASH',
     durationMs: 5500,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 12,
     isBoss: false,
@@ -45,7 +45,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Rub across the foggy windshield',
     controlTag: 'SWIPE',
     durationMs: 6100,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 100,
     isBoss: false,
@@ -57,7 +57,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Drag to weave through rainy umbrellas',
     controlTag: 'DRAG',
     durationMs: 6200,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
     isBoss: false,
   },
@@ -68,7 +68,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Tap when the glowing needle enters GOLD',
     controlTag: 'TAP',
     durationMs: 5600,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
     isBoss: false,
   },
@@ -79,7 +79,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Tap as each golden ring hits the mic',
     controlTag: 'RHYTHM',
     durationMs: 6600,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
     isBoss: false,
   },
@@ -90,7 +90,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Tap the tricolor calico cat peeking out',
     controlTag: 'TAP',
     durationMs: 6000,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
     isBoss: false,
   },
@@ -101,7 +101,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Hold until GREEN chime, then release!',
     controlTag: 'HOLD',
     durationMs: 5900,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
     isBoss: false,
   },
@@ -112,7 +112,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Swipe UP repeatedly to slurp the udon!',
     controlTag: 'SWIPE',
     durationMs: 5800,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 100,
     isBoss: false,
@@ -124,7 +124,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Drag the cabbie cap to catch gold coins!',
     controlTag: 'DRAG',
     durationMs: 6400,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 5,
     isBoss: false,
@@ -136,7 +136,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Tap every dark neon tube to light the alley!',
     controlTag: 'TAP',
     durationMs: 5700,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
     isBoss: false,
   },
@@ -147,7 +147,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Alternate LEFT & RIGHT taps to catch the cab!',
     controlTag: 'MASH',
     durationMs: 6000,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 14,
     isBoss: false,
@@ -159,8 +159,54 @@ export const MICROGAME_CATALOG = [
     hint: 'Swipe through sushi rolls — avoid wasabi bombs!',
     controlTag: 'SWIPE',
     durationMs: 6300,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'quota',
+    isBoss: false,
+  },
+  {
+    id: 'crosswalk-photo',
+    title: 'Snap The Scoop',
+    verb: 'SNAP THE SCOOP!',
+    hint: 'Frame the mystery suspect in GREEN & tap!',
+    controlTag: 'TAP',
+    durationMs: 5800,
+    modes: ['vs', 'coop', 'survival', 'endless'],
+    coopStyle: 'quota',
+    isBoss: false,
+  },
+  {
+    id: 'ticket-gate',
+    title: 'Rush Hour Gate',
+    verb: 'TAP THE IC CARD!',
+    hint: 'Drag your mint IC card onto the blue pad!',
+    controlTag: 'DRAG',
+    durationMs: 5600,
+    modes: ['vs', 'coop', 'survival', 'endless'],
+    coopStyle: 'quota',
+    isBoss: false,
+  },
+  {
+    id: 'capsule-gacha',
+    title: 'Gacha Crank',
+    verb: 'CRANK THE GACHA!',
+    hint: 'Spin the chrome dial to drop the rare capsule!',
+    controlTag: 'SWIPE',
+    durationMs: 5800,
+    modes: ['vs', 'coop', 'survival', 'endless'],
+    coopStyle: 'shared-gauge',
+    coopPerPlayerTarget: 100,
+    isBoss: false,
+  },
+  {
+    id: 'taiyaki-flip',
+    title: 'Taiyaki Flip',
+    verb: 'FLIP THE TAIYAKI!',
+    hint: 'Tap each sizzling fish when it turns GOLDEN!',
+    controlTag: 'TAP',
+    durationMs: 6200,
+    modes: ['vs', 'coop', 'survival', 'endless'],
+    coopStyle: 'shared-gauge',
+    coopPerPlayerTarget: 4,
     isBoss: false,
   },
   {
@@ -170,7 +216,7 @@ export const MICROGAME_CATALOG = [
     hint: 'Steer lanes, dodge cones & hit GOLD BOOSTS!',
     controlTag: 'BOSS',
     durationMs: 10800,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 100,
     isBoss: true,
@@ -179,10 +225,10 @@ export const MICROGAME_CATALOG = [
     id: 'tokyo-tower-boss',
     title: 'Storm Dash',
     verb: 'OUTRUN THE STORM!',
-    hint: 'Wipe lightning mist, then tap turbo across the bridge!',
+    hint: 'Phase 1: WIPE mist • Phase 2: MASH TURBO!',
     controlTag: 'BOSS',
     durationMs: 11200,
-    modes: ['vs', 'coop', 'survival'],
+    modes: ['vs', 'coop', 'survival', 'endless'],
     coopStyle: 'shared-gauge',
     coopPerPlayerTarget: 100,
     isBoss: true,
@@ -198,10 +244,28 @@ function shuffle(arr) {
   return copy;
 }
 
-export function buildMatchDeck(normalCount, includeBoss, mode) {
+export function buildMatchDeck(normalCount, includeBoss, mode, mutator = 'standard') {
   const eligible = MICROGAME_CATALOG.filter(
     (g) => !g.isBoss && g.modes.includes(mode)
   );
+  const bosses = MICROGAME_CATALOG.filter(
+    (g) => g.isBoss && g.modes.includes(mode)
+  );
+
+  if (mutator === 'boss-rush' && bosses.length > 0) {
+    const deck = [];
+    const regBag = shuffle(eligible);
+    for (let i = 0; i < normalCount; i++) {
+      if (i % 2 === 1) {
+        deck.push(bosses[Math.floor(i / 2) % bosses.length]);
+      } else {
+        deck.push(regBag[i % regBag.length]);
+      }
+    }
+    deck.push(bosses[Math.floor(Math.random() * bosses.length)]);
+    return deck;
+  }
+
   const deck = [];
   let bag = [];
   while (deck.length < normalCount) {
@@ -214,13 +278,17 @@ export function buildMatchDeck(normalCount, includeBoss, mode) {
     deck.push(bag.shift());
   }
 
-  if (includeBoss) {
-    const bosses = MICROGAME_CATALOG.filter(
-      (g) => g.isBoss && g.modes.includes(mode)
-    );
-    if (bosses.length > 0) {
-      deck.push(bosses[Math.floor(Math.random() * bosses.length)]);
-    }
+  if (includeBoss && bosses.length > 0) {
+    deck.push(bosses[Math.floor(Math.random() * bosses.length)]);
   }
   return deck;
+}
+
+export function pickNextEndlessGame(roundIndex, lastGameId) {
+  const bosses = MICROGAME_CATALOG.filter((g) => g.isBoss);
+  if (roundIndex > 0 && (roundIndex + 1) % 6 === 0 && bosses.length > 0) {
+    return bosses[Math.floor(roundIndex / 6) % bosses.length];
+  }
+  const pool = MICROGAME_CATALOG.filter((g) => !g.isBoss && g.id !== lastGameId);
+  return pool[Math.floor(Math.random() * pool.length)] || MICROGAME_CATALOG[0];
 }

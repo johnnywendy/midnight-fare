@@ -65,6 +65,7 @@ export default {
         const slotIdx = step;
         step += 1;
         bowlSquash = 0.22;
+        ctx.audio.playSizzle();
         ctx.audio.playTap(1 + step * 0.12);
         ctx.fx.burst(cx, cy, ctx.palette.cabYellow, 8);
 

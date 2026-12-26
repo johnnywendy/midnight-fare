@@ -302,8 +302,12 @@ export const CHARACTERS = [
           : `<rect x="26" y="40" width="21" height="12" rx="5" fill="#243D4B" stroke="#12151C" stroke-width="2.6"/>
              <rect x="53" y="40" width="21" height="12" rx="5" fill="#243D4B" stroke="#12151C" stroke-width="2.6"/>
              <line x1="47" y1="45" x2="53" y2="45" stroke="#12151C" stroke-width="2.6"/>
-             <line x1="30" y1="44" x2="38" y2="44" stroke="#4DD0A2" stroke-width="2" stroke-linecap="round"/>
-             <line x1="57" y1="44" x2="65" y2="44" stroke="#4DD0A2" stroke-width="2" stroke-linecap="round"/>`
+             ${expr === 'hyped'
+               ? `<path d="M36 41 L38 45 L42 46 L38 47 L36 51 L34 47 L30 46 L34 45 Z" fill="#F0BE42"/>
+                  <path d="M64 41 L66 45 L70 46 L66 47 L64 51 L62 47 L58 46 L62 45 Z" fill="#F0BE42"/>`
+               : `<line x1="30" y1="44" x2="38" y2="44" stroke="#4DD0A2" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="57" y1="44" x2="65" y2="44" stroke="#4DD0A2" stroke-width="2" stroke-linecap="round"/>`
+             }`
         }
         <!-- Sleek Beak -->
         <path d="M43 56 L50 52 L57 56 L50 65 Z" fill="#F0BE42" stroke="#12151C" stroke-width="2.5" stroke-linejoin="round"/>
@@ -313,6 +317,11 @@ export const CHARACTERS = [
 ];
 
 function renderEyes(expr, lx, rx, y, pupilColor = '#12151C', heavyLid = false, brightEye = false) {
+  if (expr === 'hyped') {
+    const star = (cx, cy) =>
+      `<path d="M${cx} ${cy - 6} L${cx + 2} ${cy - 2} L${cx + 6} ${cy} L${cx + 2} ${cy + 2} L${cx} ${cy + 6} L${cx - 2} ${cy + 2} L${cx - 6} ${cy} L${cx - 2} ${cy - 2} Z" fill="#F0BE42" stroke="#12151C" stroke-width="1.6"/>`;
+    return `${star(lx, y)}${star(rx, y)}`;
+  }
   if (expr === 'happy') {
     return `
       <path d="M${lx - 5} ${y + 1} Q${lx} ${y - 6} ${lx + 5} ${y + 1}" fill="none" stroke="${pupilColor}" stroke-width="3" stroke-linecap="round"/>
@@ -335,7 +344,6 @@ function renderEyes(expr, lx, rx, y, pupilColor = '#12151C', heavyLid = false, b
       <circle cx="${rx}" cy="${y + 2}" r="2" fill="${pupilColor}"/>
     `;
   }
-  // Idle (heavy-lidded Odd Taxi signature look or bright anime dot)
   if (heavyLid) {
     return `
       <circle cx="${lx}" cy="${y + 1}" r="3.2" fill="${pupilColor}"/>
@@ -358,11 +366,20 @@ export function getCharacter(id) {
 
 export function renderAvatarSVG(id, expr = 'idle', className = '') {
   const char = getCharacter(id);
+  const hypedFx =
+    expr === 'hyped'
+      ? `<g opacity="0.55" stroke="${PALETTE.cabYellow}" stroke-width="2.4">
+           <line x1="12" y1="12" x2="22" y2="22"/>
+           <line x1="88" y1="12" x2="78" y2="22"/>
+           <line x1="50" y1="4" x2="50" y2="15"/>
+         </g>`
+      : '';
   return `
     <svg viewBox="0 0 100 100" class="${className}" xmlns="http://www.w3.org/2000/svg" aria-label="${char.name}">
       <rect width="100" height="100" fill="${char.bg}"/>
-      <!-- Subtle cel rim highlight -->
-      <circle cx="82" cy="18" r="24" fill="${char.accent}" opacity="0.16"/>
+      <circle cx="82" cy="18" r="24" fill="${char.accent}" opacity="0.18"/>
+      <circle cx="14" cy="84" r="18" fill="${PALETTE.ink}" opacity="0.16"/>
+      ${hypedFx}
       ${char.renderFeatures(expr)}
       <rect x="1.5" y="1.5" width="97" height="97" fill="none" stroke="${PALETTE.ink}" stroke-width="3"/>
     </svg>

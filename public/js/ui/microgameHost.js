@@ -104,6 +104,7 @@ export class MicrogameHost {
           host.fx.celebrate(host.width, host.height);
         } else {
           host.fx.flash(PALETTE.meterRed, 0.24);
+          host.fx.edgeGlow(PALETTE.meterRed, 0.85);
         }
         onComplete?.({ success: Boolean(success), speedRatio });
       },
@@ -130,12 +131,14 @@ export class MicrogameHost {
       }
       const { x, y } = getCoords(ev);
       this.fx.ripple(x, y, PALETTE.cabYellow);
+      this.fx.addTrailPoint(x, y);
       this.instance?.onPointerDown?.(x, y);
     };
 
     const onMove = (ev) => {
       if (!this.isPointerDown && ev.pointerType === 'touch') return;
       const { x, y } = getCoords(ev);
+      if (this.isPointerDown) this.fx.addTrailPoint(x, y);
       this.instance?.onPointerMove?.(x, y, this.isPointerDown);
     };
 

@@ -30,7 +30,7 @@ export default {
       if (braking || settled) return;
       braking = true;
       brakeStartX = carXRatio;
-      ctx.audio.playHorn();
+      ctx.audio.playScreech();
       ctx.fx.shake(7, 0.2);
       const px = carXRatio * ctx.width;
       const py = ctx.height * 0.72;
@@ -177,6 +177,11 @@ export default {
           ctx.art.drawCelRect(g, 14, 14, 118, 30, 8, ctx.palette.teal600);
           ctx.art.drawCelText(g, 'WET ROAD!', 73, 30, 13, ctx.palette.cream);
         }
+
+        // Live speedometer pod
+        const kmh = Math.round(speed * 145);
+        ctx.art.drawCelRect(g, w - 106, 14, 92, 32, 8, '#0D131C', false);
+        ctx.art.drawCelText(g, `${kmh} km/h`, w - 60, 30, 14, braking ? ctx.palette.meterRed : ctx.palette.cabYellow);
 
         if (!braking) {
           const bw = Math.min(204, w * 0.5);

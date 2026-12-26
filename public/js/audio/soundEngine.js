@@ -336,6 +336,70 @@ class SoundEngine {
       this._tone(f, 'triangle', t + i * 0.1, 0.28, 0.12);
     });
   }
+
+  // --- Audio 3.0 Tokyo Micro-Game Foley ---
+  playScreech() {
+    this.unlock();
+    this.haptic([18, 12, 24]);
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    this._filteredTone(960, 'sawtooth', t, 0.22, 0.055, 2200);
+    this._noise(t, 0.18, 0.045, 2800);
+  }
+
+  playShutter() {
+    this.unlock();
+    this.haptic(16);
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    this._noise(t, 0.04, 0.09, 2600);
+    this._tone(1100, 'triangle', t + 0.035, 0.045, 0.08, 620);
+  }
+
+  playBeepIC() {
+    this.unlock();
+    this.haptic([10, 18, 14]);
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    this._tone(1760, 'sine', t, 0.065, 0.11);
+    this._tone(2349.32, 'sine', t + 0.075, 0.09, 0.11);
+  }
+
+  playCrank() {
+    this.unlock();
+    this.haptic(9);
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    this._tone(340, 'square', t, 0.035, 0.06, 520);
+  }
+
+  playSizzle() {
+    this.unlock();
+    this.haptic(12);
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    this._noise(t, 0.14, 0.055, 3600);
+    this._tone(480, 'triangle', t, 0.08, 0.08, 720);
+  }
+
+  playYamanoteChime() {
+    this.unlock();
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => {
+      this._tone(f, 'sine', t + i * 0.08, 0.16, 0.085);
+    });
+  }
+
+  playPerfectCab() {
+    this.unlock();
+    this.haptic([15, 20, 15, 20, 40]);
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+      this._tone(f, 'triangle', t + i * 0.06, 0.22, 0.11);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

@@ -28,7 +28,8 @@ export default {
         nextSide = side === 'left' ? 'right' : 'left';
         strideAnim = 1;
         ctx.audio.playTap(side === 'left' ? 0.92 : 1.12);
-        ctx.fx.burst(x, y, ctx.palette.cabYellow, 6);
+        ctx.fx.burst(x, y, ctx.palette.cabYellow, 5);
+        ctx.fx.burst(runnerXRatio * ctx.width, ctx.height * 0.67, ctx.palette.periwinkle, 5);
         if (ctx.mode === 'coop') {
           ctx.reportCoopProgress(1);
         }

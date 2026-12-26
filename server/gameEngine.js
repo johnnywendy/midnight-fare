@@ -1,5 +1,5 @@
 import { CONFIG, getGearForRound } from './config.js';
-import { buildMatchDeck } from './microgameCatalog.js';
+import { buildMatchDeck, pickNextEndlessGame } from './microgameCatalog.js';
 import { BotController } from './botController.js';
 
 const QUIPS = {
@@ -27,9 +27,9 @@ const QUIPS = {
     'Lost a cab heart! Tighten up, crew.',
     'Dispatcher is NOT gonna like this.',
   ],
-  coopHeal: [
-    'Pit stop tune-up! +1 Cab Heart restored!',
-  ],
+  coopHeal: ['Pit stop tune-up! +1 Cab Heart restored!'],
+  perfectCab: ['Flawless cab! Every single passenger nailed it!'],
+  wipeout: ['Total wipeout!! Did everyone fall asleep in the back?!'],
   survivalElim: [
     'Someone just got dropped at the curb!',
     'Down a passenger — seats are clearing out!',
@@ -83,13 +83,14 @@ export class GameEngine {
     this.rooms.clearRoomTimers(room);
     this.bots.clearRoom(room.code);
 
+    const mode = room.settings.mode;
+    const mutator = room.settings.mutator || 'standard';
     const lengthCfg =
       CONFIG.GAME_LENGTHS[room.settings.length] || CONFIG.GAME_LENGTHS.standard;
-    const deck = buildMatchDeck(
-      lengthCfg.normalRounds,
-      lengthCfg.includeBoss,
-      room.settings.mode
-    );
+    const deck =
+      mode === 'endless'
+        ? []
+        : buildMatchDeck(lengthCfg.normalRounds, lengthCfg.includeBoss, mode, mutator);
 
     for (const p of room.players) {
       p.score = 0;
@@ -108,12 +109,15 @@ export class GameEngine {
     }
 
     room.match = {
-      mode: room.settings.mode,
+      mode,
+      mutator,
       deck,
       roundIndex: -1,
+      lastGameId: null,
       hearts: CONFIG.COOP_MAX_HEARTS,
       crewClears: 0,
-      lastGear: 1,
+      lastGear: mutator === 'chaos' ? 2 : 1,
+      leaderId: null,
       currentRound: null,
     };
 
@@ -149,16 +153,20 @@ export class GameEngine {
   }
 
   _rollFeverEvent(match, roundIndex, isBoss) {
-    if (isBoss || roundIndex < 2) return null;
-    // Co-op pit-stop comeback heal when low on hearts
-    if (match.mode === 'coop' && match.hearts <= 2 && Math.random() < 0.45) {
+    if (isBoss || roundIndex < 1) return null;
+    const forceFever = match.mutator === 'fever';
+
+    if (match.mode === 'coop' && match.hearts <= 2 && Math.random() < (forceFever ? 0.65 : 0.45)) {
       return {
         id: 'HEART_STOP',
         label: 'PIT STOP HEAL',
         detail: 'Clear to restore +1 ❤️!',
       };
     }
-    if (Math.random() > 0.28) return null;
+
+    const chance = forceFever ? 0.92 : roundIndex < 2 ? 0 : 0.28;
+    if (Math.random() > chance) return null;
+
     if (Math.random() < 0.55) {
       return {
         id: 'DOUBLE_FARE',
@@ -180,13 +188,14 @@ export class GameEngine {
     this.rooms.clearRoomTimers(room);
     this.bots.clearRoom(room.code);
 
-    // Check Survival termination before starting next round
-    if (match.mode === 'survival') {
+    // Check Survival & Endless elimination termination
+    if (match.mode === 'survival' || match.mode === 'endless') {
       const alive = room.players.filter((p) => !p.eliminated);
-      if (
-        (room.players.length > 1 && alive.length <= 1) ||
-        alive.length === 0
-      ) {
+      if (match.mode === 'survival' && room.players.length > 1 && alive.length <= 1) {
+        this._finishMatch(room);
+        return;
+      }
+      if (alive.length === 0) {
         this._finishMatch(room);
         return;
       }
@@ -194,7 +203,11 @@ export class GameEngine {
 
     match.roundIndex += 1;
 
-    if (
+    if (match.mode === 'endless') {
+      const nextGame = pickNextEndlessGame(match.roundIndex, match.lastGameId);
+      match.deck.push(nextGame);
+      match.lastGameId = nextGame.id;
+    } else if (
       match.roundIndex >= match.deck.length ||
       (match.mode === 'coop' && match.hearts <= 0)
     ) {
@@ -203,7 +216,7 @@ export class GameEngine {
     }
 
     const game = match.deck[match.roundIndex];
-    const gearInfo = getGearForRound(match.roundIndex, game.isBoss);
+    const gearInfo = getGearForRound(match.roundIndex, game.isBoss, match.mutator);
     const gearChanged =
       match.roundIndex > 0 && !game.isBoss && gearInfo.gear > match.lastGear;
     match.lastGear = gearInfo.gear;
@@ -212,7 +225,7 @@ export class GameEngine {
     const turboBoost = fever?.id === 'TURBO_SHIFT' ? 1.15 : 1.0;
 
     const scaledDurationMs = Math.max(
-      3400,
+      3200,
       Math.round(game.durationMs / (gearInfo.speedMultiplier * turboBoost))
     );
 
@@ -238,7 +251,7 @@ export class GameEngine {
     for (const p of room.players) {
       p.roundStatus = p.eliminated ? 'ghost' : 'playing';
       p.lastDelta = 0;
-      p.expression = p.eliminated ? 'shocked' : 'idle';
+      p.expression = p.eliminated ? 'shocked' : p.streak >= 3 ? 'hyped' : 'idle';
     }
 
     const briefingMs = game.isBoss
@@ -278,7 +291,7 @@ export class GameEngine {
       briefingMs,
       round: {
         index: match.roundIndex,
-        total: match.deck.length,
+        total: match.mode === 'endless' ? 0 : match.deck.length,
         game,
         seed,
         district,
@@ -365,7 +378,7 @@ export class GameEngine {
           const ratio = Math.min(1, remaining / round.durationMs);
           round.results.set(p.id, { success: true, speedRatio: ratio, atMs: Date.now() });
           p.roundStatus = 'won';
-          p.expression = 'happy';
+          p.expression = 'hyped';
         }
       }
       this.broadcast(room, {
@@ -373,7 +386,7 @@ export class GameEngine {
         coopProgress: round.coopProgress,
         coopGoal: round.coopGoal,
       });
-      this._schedule(room, () => this._resolveRound(room), 600);
+      this._schedule(room, () => this._resolveRound(room), 580);
     }
   }
 
@@ -394,7 +407,7 @@ export class GameEngine {
     });
 
     player.roundStatus = isWin ? 'won' : 'lost';
-    player.expression = isWin ? 'happy' : 'shocked';
+    player.expression = isWin ? (player.streak >= 2 ? 'hyped' : 'happy') : 'shocked';
 
     this.broadcast(room, {
       type: 'player_round_status',
@@ -410,7 +423,7 @@ export class GameEngine {
     );
     const allReported = activePlayers.every((p) => round.results.has(p.id));
     if (allReported && round.coopStyle !== 'shared-gauge') {
-      this._schedule(room, () => this._resolveRound(room), 480);
+      this._schedule(room, () => this._resolveRound(room), 460);
     }
   }
 
@@ -431,14 +444,16 @@ export class GameEngine {
     let crewPassed = false;
     let passedCount = 0;
     let healedHeart = false;
-    let newlyEliminated = [];
+    let perfectCab = false;
+    const newlyEliminated = [];
+    const activeThisRound = room.players.filter((p) => !p.eliminated);
 
     if (match.mode === 'coop') {
       if (round.coopStyle === 'shared-gauge') {
         crewPassed = round.coopProgress >= round.coopGoal;
-        passedCount = crewPassed ? room.players.length : 0;
+        passedCount = crewPassed ? activeThisRound.length : 0;
       } else {
-        for (const p of room.players) {
+        for (const p of activeThisRound) {
           if (round.results.get(p.id)?.success) passedCount += 1;
         }
         crewPassed = passedCount >= round.coopQuota;
@@ -449,6 +464,9 @@ export class GameEngine {
         if (round.fever?.id === 'HEART_STOP' && match.hearts < CONFIG.COOP_MAX_HEARTS) {
           match.hearts += 1;
           healedHeart = true;
+        }
+        if (activeThisRound.length >= 2 && passedCount === activeThisRound.length) {
+          perfectCab = true;
         }
       } else {
         match.hearts = Math.max(0, match.hearts - 1);
@@ -469,16 +487,20 @@ export class GameEngine {
 
         const gained = crewPassed
           ? Math.round(
-              (CONFIG.SCORING.BASE_CLEAR_FARE + (personalWin ? 150 : 0) + turboBonus) * mult
+              (CONFIG.SCORING.BASE_CLEAR_FARE +
+                (personalWin ? 150 : 0) +
+                turboBonus +
+                (perfectCab ? CONFIG.SCORING.PERFECT_CAB_BONUS : 0)) *
+                mult
             )
           : 0;
         p.score += gained;
         p.lastDelta = gained;
         p.roundStatus = personalWin ? 'won' : 'lost';
-        p.expression = crewPassed ? 'happy' : 'shocked';
+        p.expression = crewPassed ? (p.streak >= 3 ? 'hyped' : 'happy') : 'shocked';
       }
     } else {
-      // VS Mode & Survival Mode
+      // VS, Survival, and Endless modes
       for (const p of room.players) {
         if (p.eliminated) {
           p.roundStatus = 'ghost';
@@ -502,14 +524,14 @@ export class GameEngine {
           p.totalSpeedBonus += speedTip;
           p.lastDelta = gained;
           p.roundStatus = 'won';
-          p.expression = p.streak >= 3 ? 'cool' : 'happy';
+          p.expression = p.streak >= 3 ? 'hyped' : 'happy';
         } else {
           p.losses += 1;
           p.streak = 0;
           p.lastDelta = 0;
           p.roundStatus = 'lost';
           p.expression = 'shocked';
-          if (match.mode === 'survival') {
+          if (match.mode === 'survival' || match.mode === 'endless') {
             p.hearts = Math.max(0, p.hearts - 1);
             if (p.hearts === 0) {
               p.eliminated = true;
@@ -519,6 +541,43 @@ export class GameEngine {
           }
         }
       }
+
+      if (activeThisRound.length >= 2 && passedCount === activeThisRound.length) {
+        perfectCab = true;
+        for (const p of activeThisRound) {
+          p.score += CONFIG.SCORING.PERFECT_CAB_BONUS;
+          p.lastDelta += CONFIG.SCORING.PERFECT_CAB_BONUS;
+          p.expression = 'hyped';
+        }
+      }
+    }
+
+    // Compute Mid-Match Party Drama Callout!
+    let dramaBadge = null;
+    const totalWipeout = activeThisRound.length >= 2 && passedCount === 0;
+    const sortedLeaders = [...room.players].sort((a, b) => b.score - a.score);
+    const newLeader = sortedLeaders[0];
+    const leadChanged =
+      room.players.length >= 2 &&
+      match.roundIndex >= 1 &&
+      newLeader &&
+      newLeader.score > 0 &&
+      match.leaderId &&
+      match.leaderId !== newLeader.id;
+    if (newLeader && newLeader.score > 0) match.leaderId = newLeader.id;
+
+    const hotStreaker = [...room.players]
+      .filter((p) => p.streak >= 3)
+      .sort((a, b) => b.streak - a.streak)[0];
+
+    if (perfectCab) {
+      dramaBadge = { kind: 'perfect', text: `✨ PERFECT CAB! ALL CLEAR +¥${CONFIG.SCORING.PERFECT_CAB_BONUS}!` };
+    } else if (totalWipeout) {
+      dramaBadge = { kind: 'wipeout', text: '💀 TOTAL WIPEOUT! NOBODY CLEARED!' };
+    } else if (leadChanged) {
+      dramaBadge = { kind: 'leader', text: `👑 NEW LEADER: ${newLeader.name}!` };
+    } else if (hotStreaker) {
+      dramaBadge = { kind: 'streak', text: `🔥 ${hotStreaker.name} ON A ${hotStreaker.streak}× STREAK!` };
     }
 
     const speakerPool =
@@ -528,13 +587,17 @@ export class GameEngine {
     const speaker = pick(speakerPool);
 
     let quip;
-    if (match.mode === 'coop') {
+    if (perfectCab) {
+      quip = pick(QUIPS.perfectCab);
+    } else if (totalWipeout) {
+      quip = pick(QUIPS.wipeout);
+    } else if (match.mode === 'coop') {
       quip = healedHeart
         ? pick(QUIPS.coopHeal)
         : crewPassed
           ? pick(QUIPS.coopPass)
           : pick(QUIPS.coopFail);
-    } else if (match.mode === 'survival' && newlyEliminated.length > 0) {
+    } else if ((match.mode === 'survival' || match.mode === 'endless') && newlyEliminated.length > 0) {
       quip = pick(QUIPS.survivalElim);
     } else {
       quip =
@@ -549,16 +612,18 @@ export class GameEngine {
       intermissionMs: CONFIG.TIMINGS.INTERMISSION_MS,
       summary: {
         roundIndex: round.index,
-        totalRounds: match.deck.length,
+        totalRounds: match.mode === 'endless' ? 0 : match.deck.length,
         gameTitle: round.game.title,
         isBoss: round.game.isBoss,
         fever: round.fever,
         healedHeart,
+        perfectCab,
+        dramaBadge,
         newlyEliminated,
         mode: match.mode,
         crewPassed,
         passedCount,
-        totalPlayers: room.players.filter((p) => !p.eliminated || newlyEliminated.includes(p.name)).length,
+        totalPlayers: activeThisRound.length,
         coopProgress: round.coopProgress,
         coopGoal: round.coopGoal,
         coopQuota: round.coopQuota,
@@ -593,7 +658,7 @@ export class GameEngine {
     room.phase = 'PODIUM';
 
     const ranked = [...room.players].sort((a, b) => {
-      if (match.mode === 'survival') {
+      if (match.mode === 'survival' || match.mode === 'endless') {
         if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
         if (a.eliminated && b.eliminated && b.eliminatedRound !== a.eliminatedRound) {
           return (b.eliminatedRound ?? -1) - (a.eliminatedRound ?? -1);
@@ -614,7 +679,9 @@ export class GameEngine {
             ? 'Shift Captain'
             : match.mode === 'survival'
               ? 'Last Cab Standing'
-              : 'Midnight High Roller',
+              : match.mode === 'endless'
+                ? 'Endless Legend'
+                : 'Midnight High Roller',
         playerId: mvp.id,
         playerName: mvp.name,
         avatar: mvp.avatar,
@@ -676,10 +743,10 @@ export class GameEngine {
       ranked[i].expression =
         match.mode === 'coop'
           ? coopVictory
-            ? 'cool'
+            ? 'hyped'
             : 'shocked'
           : i === 0
-            ? 'cool'
+            ? 'hyped'
             : i < 3
               ? 'happy'
               : 'idle';
@@ -690,6 +757,7 @@ export class GameEngine {
       serverNow: Date.now(),
       podium: {
         mode: match.mode,
+        roomCode: room.code,
         coopVictory,
         coopGrade,
         heartsLeft: match.hearts,

@@ -84,3 +84,21 @@ select {
   background-image: radial-gradient(rgba(245, 239, 224, 0.08) 1.4px, transparent 1.4px);
   background-size: 10px 10px;
 }
+
+/* Subtle Odd Taxi late-night anime vignette & warm streetlamp tint */
+.app-root::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  background:
+    radial-gradient(circle at 50% 42%, transparent 56%, rgba(8, 12, 20, 0.52) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(245, 239, 224, 0.015) 0px,
+      rgba(245, 239, 224, 0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+}

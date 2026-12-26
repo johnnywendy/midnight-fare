@@ -47,8 +47,9 @@ export class RoomManager {
       hostId: player.id,
       players: [player],
       settings: {
-        mode: 'vs', // 'vs' | 'coop' | 'survival'
+        mode: 'vs', // 'vs' | 'coop' | 'survival' | 'endless'
         length: 'standard', // 'quick' | 'standard' | 'marathon'
+        mutator: 'standard', // 'standard' | 'fever' | 'chaos' | 'boss-rush'
       },
       match: null,
       timers: [],
@@ -171,11 +172,14 @@ export class RoomManager {
     if (room.hostId !== playerId || (room.phase !== 'LOBBY' && room.phase !== 'PODIUM')) {
       return false;
     }
-    if (['vs', 'coop', 'survival'].includes(settings.mode)) {
+    if (['vs', 'coop', 'survival', 'endless'].includes(settings.mode)) {
       room.settings.mode = settings.mode;
     }
     if (settings.length && CONFIG.GAME_LENGTHS[settings.length]) {
       room.settings.length = settings.length;
+    }
+    if (settings.mutator && CONFIG.MUTATORS[settings.mutator]) {
+      room.settings.mutator = settings.mutator;
     }
     room.lastActivityAt = Date.now();
     return true;
@@ -307,9 +311,10 @@ export class RoomManager {
             fever: room.match.currentRound?.fever || null,
             hearts: room.match.hearts,
             maxHearts:
-              room.match.mode === 'survival'
+              room.match.mode === 'survival' || room.match.mode === 'endless'
                 ? CONFIG.SURVIVAL_HEARTS
                 : CONFIG.COOP_MAX_HEARTS,
+            mutator: room.match.mutator || 'standard',
             crewClears: room.match.crewClears,
             coopProgress: room.match.currentRound?.coopProgress || 0,
             coopGoal: room.match.currentRound?.coopGoal || 0,
